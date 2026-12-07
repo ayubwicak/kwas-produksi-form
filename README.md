@@ -15,12 +15,15 @@ Ada tiga cara pengiriman laporan:
   dikirim langsung ke Google Apps Script milik dashboard; GAS yang memutasi
   `DASHBOARD_STOK` dan menulis `LOG_*`. Mode ini masih membaca master/riwayat
   langsung dari Sheets, jadi butuh service account.
-- **Mode lama** — keduanya kosong. Aplikasi menulis satu baris langsung ke
-  `LOG_*` (dashboard lama yang menghitung lewat `SUMIFS`) dan membaca langsung
-  dari Sheets.
+- **Mode lama** — keduanya kosong. Penulisan langsung ke `LOG_*` hanya
+  tersedia saat pengembangan. Di produksi, penulisan ditolak; konfigurasi
+  relay atau GAS diperlukan. Pembacaan langsung dari Sheets tetap tersedia.
 
-Pada dua mode pertama, aplikasi ini dan bot WhatsApp **berjalan berdampingan**
-tanpa saling menimpa saldo karena GAS memakai `LockService` + mutasi atomik.
+Salinan GAS lokal memakai `LockService`, ledger idempotensi, dan satu batch
+Sheets API untuk transaksi. Implementasi ini baru diuji dengan mock: **jangan
+gunakan untuk produksi** sebelum pengujian pada spreadsheet uji dan integrasi
+seluruh pengirim selesai. Edit manual atau penulis dari proyek lain tidak ikut
+terkunci oleh `LockService` ini.
 
 Dashboard tetap menjadi satu-satunya pihak yang menghitung saldo dan WIP.
 
@@ -50,10 +53,13 @@ Dashboard tetap menjadi satu-satunya pihak yang menghitung saldo dan WIP.
   luar daftar ditolak.
 - **Vendor dipisah per proses**: vendor pre-finishing hanya muncul di `#PRE`,
   vendor finishing hanya di `#FIN` dan `#REJECT`.
-- **Anti double-submit**: tombol dinonaktifkan saat request berjalan, ditambah
-  *idempotency key* per draft sehingga klik ganda tidak membuat dua baris.
-- **Data form tidak hilang** bila jaringan/Sheets gagal; muncul pesan jelas dan
-  tombol coba lagi.
+- **Retry aman pada perangkat**: saat hasil simpan belum pasti, isian dan
+  kunci transaksi disimpan di perangkat dan dikunci. Coba ulang memakai data
+  yang sama, termasuk setelah halaman dimuat ulang. Jika status tetap tidak
+  pasti, hubungi admin; jangan membuat ulang laporan di perangkat lain.
+- Penyimpanan perangkat harus tersedia sebelum laporan dapat dikirim.
+  Pencegahan duplikat lintas tab atau perangkat bergantung pada pemroses
+  transaksi dan harus diverifikasi pada integrasi relay/GAS.
 - **Mobile-first**: target sentuh minimal 44px (input 46px, tombol 48px).
   Di ponsel kelima tab tampil sebaris sebagai grid lima kolom (label memakai
   `judulPendek` agar tidak terpotong), combobox produk/vendor terbuka sebagai
@@ -86,18 +92,19 @@ Dashboard tetap menjadi satu-satunya pihak yang menghitung saldo dan WIP.
   warna saat tab berganti.
 - **Hanya tema terang** (`color-scheme: light`, tanpa varian gelap), fokus
   keyboard selalu terlihat, dan `prefers-reduced-motion` dihormati.
-- **PIN bersama opsional** (env `AUTH_PIN`); nama PIC adalah field pertama tiap
+- **Sandi bersama** (env `AUTH_PIN`, wajib di produksi); nama PIC adalah field pertama tiap
   form, wajib, diingat di `localStorage` dan dipakai ulang di semua tab serta
   laporan berikutnya.
-- **Buka instan tanpa layar "Memuat…"**: status PIN diperiksa di server
-  sebelum HTML dikirim, jadi form langsung tampil pada paint pertama. Bila PIN
-  diaktifkan dan sesi belum valid, yang dikirim hanya layar PIN. Daftar
+  Sesi berlaku 12 jam dan diperiksa di server; penggantian sandi mengakhiri
+  semua sesi. Setelah pembaruan ini, operator perlu masuk kembali sekali.
+- **Buka instan tanpa layar "Memuat…"**: status sesi diperiksa di server
+  sebelum HTML dikirim, jadi form langsung tampil pada paint pertama. Bila sandi
+  diaktifkan dan sesi belum valid, yang dikirim hanya layar masuk. Daftar
   produk/vendor di-cache di perangkat supaya combobox sudah terisi tanpa
   menunggu server, lalu disegarkan di latar belakang.
-- **Draft kedaluwarsa 5 menit**: selama ada isian yang belum disimpan, chip
-  hitung mundur muncul di kepala form. Bila tidak ada aktivitas selama 5 menit,
-  isian di semua tab dikosongkan otomatis (PIC tetap) dan muncul toast, supaya
-  data lama tidak ikut tersimpan.
+- **Draft kedaluwarsa 5 menit**: bila tidak ada aktivitas selama 5 menit,
+  isian di semua tab dikosongkan otomatis (PIC tetap). Draft dengan transaksi
+  yang hasilnya belum pasti tidak dikosongkan oleh timer.
 
 ---
 
@@ -142,8 +149,8 @@ untuk menulis. GAS menulis `LOG_*` dengan urutan kolomnya sendiri:
 Konsekuensinya:
 
 1. **Saldo tidak dihitung dari `LOG_*`.** GAS memutasi sel `DASHBOARD_STOK`
-   secara atomik di bawah `LockService`; itulah sumber saldo. Karena itu
-   laporan wajib lewat GAS, bukan `append` langsung.
+   di bawah `LockService`; beberapa penulisan sel belum merupakan satu
+   transaksi atomik. Laporan harus lewat GAS, bukan `append` langsung.
 2. **Produk & vendor dibaca dari dashboard** (`DASHBOARD_STOK` kolom A–B dan
    `VENDOR_MASTER`), bukan `DB_Master`/`Table4`/`Table5`.
 3. **Stok `#JUAL` dibaca dari kolom Packing** `DASHBOARD_STOK`
@@ -395,6 +402,32 @@ npm run check:sheets
 Skrip ini melaporkan worksheet mana yang belum ada dan header mana yang tidak
 cocok, tanpa mengubah apa pun.
 
+Salinan `gas/Code_Modular.gs` memerlukan Script Property `SHEET_ID` di proyek
+Apps Script. Nilainya harus ID spreadsheet tujuan yang sama dengan konfigurasi
+aplikasi; gunakan spreadsheet uji terpisah saat pengujian. Tanpa properti ini
+GAS menolak membuka spreadsheet, bukan memakai ID cadangan.
+
+Untuk pengujian pada salinan spreadsheet:
+
+1. Siapkan `gas/Code_Modular.gs` dan `gas/GasAuth.gs` sebagai dua file di proyek
+   Apps Script, lalu aktifkan **Google Sheets API v4** di bagian Layanan.
+2. Atur Script Property `SHEET_ID` ke ID spreadsheet uji. Atur juga
+   `GAS_AUTH_FORM_TOKEN`, serta `GAS_AUTH_BOT_TOKEN` dan
+   `GAS_AUTH_ADMIN_TOKEN` bila diperlukan. Setiap token harus acak, berbeda,
+   dan panjangnya 32–256 karakter. Jangan gunakan sandi operator sebagai token.
+3. Jalankan `initializeInventoryLedger` sekali pada spreadsheet uji. Fungsi ini
+   membuat sheet `INVENTORY_LEDGER` tanpa mereset sheet lain; jika sudah ada,
+   fungsi tidak menggantinya. Jangan hapus ledger saat reset saldo.
+4. Simpan token form yang sama di environment server aplikasi sebagai
+   `GAS_AUTH_TOKEN` dengan `GAS_AUTH_KEY_ID=form`. Token tidak boleh disimpan
+   di browser, Git, log, atau URL. Relay dan bot harus diperbarui terpisah
+   sebelum menggunakan GAS yang dilindungi.
+
+Jika respons `PENDING_UNKNOWN` muncul, hentikan semua penulis dan lakukan
+rekonsiliasi. Jangan menghapus `INVENTORY_COMMIT_FENCE` hanya karena ledger
+belum menampilkan transaksi: permintaan lama masih dapat selesai belakangan.
+Batasi edit manual pada stok, jurnal, dan ledger selama layanan beroperasi.
+
 ---
 
 ## 6. Mengisi `.env`
@@ -410,7 +443,7 @@ Isi `.env`:
 # service account karena baca/tulis lewat server smart-chatops.
 GOOGLE_SERVICE_ACCOUNT_EMAIL=kwas-input@nama-project.iam.gserviceaccount.com
 GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMIIEvQ...\n-----END PRIVATE KEY-----\n"
-SHEET_ID=1GC0ksR6U-uVFGTUA1SAP_b2n2nhSVLDilx6vF8aeEhs
+SHEET_ID=ID_SPREADSHEET
 
 # Mode relay (disarankan): baca & tulis lewat server smart-chatops.
 # CHATOPS_TOKEN harus sama dengan KWAS_API_TOKEN di .env/config.json
@@ -421,10 +454,13 @@ CHATOPS_TOKEN=token-acak-panjang
 # Mode GAS langsung: URL Web App /exec dari smart-chatops-supplychain.
 # Dipakai bila CHATOPS_RELAY_URL kosong. Kosongkan semuanya untuk mode lama.
 GAS_WEBHOOK_URL=https://script.google.com/macros/s/AKfycb.../exec
+GAS_AUTH_KEY_ID=form
+GAS_AUTH_TOKEN=
 GAS_TIMEOUT_MS=30000
 
-# Opsional
-AUTH_PIN=1234
+# Sandi operator dan kunci sesi wajib di produksi.
+AUTH_PIN=isi-sandi-operator
+AUTH_SESSION_SECRET=
 APP_TIMEZONE=Asia/Jakarta
 NEXT_PUBLIC_SHEET_LABEL=Monitoring WW-Finishing KWaS
 ```
@@ -439,7 +475,10 @@ Catatan penting:
   `NEXT_PUBLIC_` yang ikut ke browser.
 - `src/lib/google.ts` dan `src/lib/gas.ts` mengimpor `server-only`, sehingga
   build **gagal** bila modul itu sampai diimpor dari komponen client.
-- `AUTH_PIN` kosong = gerbang PIN nonaktif (mode "tanpa auth untuk tahap awal").
+- Di produksi, isi `AUTH_PIN` dan `AUTH_SESSION_SECRET`; kunci sesi wajib acak
+  dan minimal 32 karakter. Buat kunci pada server dengan `openssl rand -hex 32`
+  dan simpan sebagai rahasia, jangan kirim ke chat atau Git. Jika konfigurasi
+  tidak lengkap, login ditolak. Pengembangan tanpa sandi tetap diperbolehkan.
 - **Service account hanya dibutuhkan mode GAS langsung / mode lama.** Di mode
   relay, master/stok/riwayat dibaca lewat `GET /api/kwas/*` sehingga
   `GOOGLE_*` boleh kosong.
@@ -470,6 +509,26 @@ npm run test          # vitest run (149 test)
 npm run build         # build produksi
 npm run start         # jalankan hasil build
 ```
+
+### Docker Compose di VPS
+
+Siapkan Docker Engine dan Docker Compose, lalu isi `.env` sesuai bagian 6,
+termasuk `AUTH_PIN` dan `AUTH_SESSION_SECRET`. Untuk mode relay, gunakan alamat
+dashboard yang dapat dijangkau **dari container**; `127.0.0.1` di container
+merujuk ke container itu sendiri.
+
+```bash
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100 form
+```
+
+Compose hanya menjalankan aplikasi form ini, bukan dashboard atau bot. Port
+`APP_PORT` (default `3000`) terikat ke `127.0.0.1` VPS; akses publik memerlukan
+reverse proxy HTTPS dan pembatasan percobaan login yang dikonfigurasi terpisah.
+Jangan memperbanyak instance mode lama: penguncian prosesnya tidak menjamin
+transaksi aman antar-instance. Jangan salin `.env` ke Git atau image Docker.
 
 ---
 
@@ -506,16 +565,15 @@ kompatibilitas, `pic` di akar body masih diterima bila `data.pic` kosong.
 Di mode relay, `POST` mengirim `{action, data}` ke `CHATOPS_RELAY_URL`
 (`Content-Type: application/json` + header `X-Kwas-Token`), lalu smart-chatops
 meneruskannya ke GAS dan membuang cache dashboard. Di mode GAS langsung,
-payload yang sama dikirim ke `GAS_WEBHOOK_URL` dengan
+body memuat `auth` server-to-server dan dikirim ke `GAS_WEBHOOK_URL` dengan
 `Content-Type: text/plain;charset=utf-8`. Keduanya meneruskan `message` balasan
 GAS sebagai `pesan`. Kode error GAS yang bersifat bisnis dipetakan ke `422`
 agar operator bisa memperbaiki isian; gangguan sistem menjadi `502`.
 
 Di mode relay, **semua baca** juga lewat dashboard:
 `GET /api/kwas/master`, `GET /api/kwas/stok`, dan `GET /api/kwas/riwayat`
-(header `X-Kwas-Token`). Idempotency tidak lagi dicek dari Sheets oleh
-kwas-input; GAS memeriksa `No Transaksi` di dalam `LockService` dan membalas
-`code: "DUPLICATE"` yang diteruskan sebagai `200 { duplikat: true }`.
+(header `X-Kwas-Token`). Relay harus meneruskan ID transaksi yang sama dan
+menambahkan autentikasi GAS; kompatibilitas relay dan bot belum diverifikasi.
 
 ### `GET /api/laporan?sheet=INT&limit=8`
 
