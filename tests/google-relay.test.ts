@@ -75,6 +75,7 @@ describe("baca master lewat relay", () => {
       vendorPre: ["Londo"],
       vendorFin: ["Aris"],
       produkSku: { "Sendok Oval": "RB103002", Garpu: "RB2" },
+      targetGeneration: "0",
     });
 
     const master = await bacaMaster();
@@ -84,6 +85,7 @@ describe("baca master lewat relay", () => {
       vendorPre: ["Londo"],
       vendorFin: ["Aris"],
       produkSku: { "Sendok Oval": "RB103002", Garpu: "RB2" },
+      targetGeneration: "0",
     });
     expect(panggilan).toHaveLength(1);
     expect(panggilan[0].url).toBe("http://127.0.0.1:3000/api/kwas/master");
@@ -103,7 +105,7 @@ describe("baca master lewat relay", () => {
 
 describe("baca stok lewat relay", () => {
   it("mengirim sku & warna sebagai query", async () => {
-    balasan({ ok: true, jumlah: 8, ditemukan: true });
+    balasan({ ok: true, jumlah: 8, ditemukan: true, targetGeneration: "0" });
 
     const stok = await bacaStokPackingDashboard("RB103002", "Pendopo");
 

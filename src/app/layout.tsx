@@ -39,6 +39,12 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id" className={`${sans.variable} ${mono.variable}`}>
+      <head>
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/pwa/icon-180.png" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="KWaS Input" />
+      </head>
       <body className="antialiased">{children}</body>
     </html>
   );

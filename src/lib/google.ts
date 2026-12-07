@@ -17,7 +17,28 @@ import {
   type SheetDef,
   type SheetKey,
 } from "@/config/sheets";
-import { chatopsBaseUrl, gasAktif, relayAktif } from "@/lib/gas";
+import { chatopsBaseUrl, gasAktif, panggilGas, relayAktif } from "@/lib/gas";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const generasiBaca = new AsyncLocalStorage<{ value?: string }>();
+const pesanGenerasi = "Target spreadsheet berubah atau tidak diketahui. Muat ulang halaman sebelum melanjutkan.";
+
+function catatGenerasi(value: unknown): void {
+  if (typeof value !== "string" || !value) throw new SheetsAccessError(pesanGenerasi);
+  const konteks = generasiBaca.getStore();
+  if (konteks) {
+    if (konteks.value !== undefined && konteks.value !== value) throw new SheetsAccessError(pesanGenerasi);
+    konteks.value = value;
+  }
+}
+
+export async function denganGenerasi<T>(fn: () => Promise<T>): Promise<{ data: T; targetGeneration?: string }> {
+  if (!gasAktif()) return { data: await fn() };
+  const konteks: { value?: string } = {};
+  const data = await generasiBaca.run(konteks, fn);
+  if (konteks.value === undefined) throw new SheetsAccessError(pesanGenerasi);
+  return { data, targetGeneration: konteks.value };
+}
 
 /* ========================================================================== *
  * Konfigurasi & klien
@@ -101,9 +122,31 @@ export interface SheetTable {
   header: string[];
   rows: string[][];
 }
+async function bacaSheetGas(worksheet: string, existsOnly: boolean): Promise<{ exists: boolean; values?: unknown[][] }> {
+  const { detail } = await panggilGas("READ_FORM_SHEET", { worksheet, existsOnly });
+  catatGenerasi((detail.detail as Record<string, unknown> | undefined)?.targetGeneration);
+  if (typeof detail.exists !== "boolean" ||
+      (detail.exists && !existsOnly && (!Array.isArray(detail.values) ||
+        !detail.values.every((row) => Array.isArray(row) && row.every(
+          (cell: unknown) => cell === null || ["string", "number", "boolean"].includes(typeof cell)
+        ))))) {
+    throw new SheetsAccessError("Respons worksheet GAS tidak valid.");
+  }
+  return detail as { exists: boolean; values?: unknown[][] };
+}
+
 
 /** Ambil seluruh isi worksheet sebagai teks mentah. */
 export async function bacaTabel(worksheet: string): Promise<SheetTable> {
+  if (gasAktif() && !relayAktif()) {
+    const result = await bacaSheetGas(worksheet, false);
+    if (!result.exists) throw new SheetsAccessError(`Worksheet ${worksheet} tidak ditemukan.`, 404);
+    const values = result.values!;
+    return {
+      header: (values[0] ?? []).map((v) => String(v ?? "").trim()),
+      rows: values.slice(1).map((row) => row.map((v) => String(v ?? "").trim())),
+    };
+  }
   const sheets = getSheetsClient();
   try {
     const res = await sheets.spreadsheets.values.get({
@@ -125,6 +168,7 @@ export async function bacaTabel(worksheet: string): Promise<SheetTable> {
 
 /** Cek apakah worksheet ada (tanpa melempar error). */
 export async function worksheetAda(worksheet: string): Promise<boolean> {
+  if (gasAktif() && !relayAktif()) return (await bacaSheetGas(worksheet, true)).exists;
   const sheets = getSheetsClient();
   try {
     const meta = await sheets.spreadsheets.get({
@@ -225,10 +269,12 @@ interface MasterChatops {
   vendorPre: string[];
   vendorFin: string[];
   produkSku: Record<string, string>;
+  targetGeneration?: string;
 }
 
 async function bacaMasterChatops(): Promise<MasterData> {
   const j = await chatopsGet<MasterChatops>("/api/kwas/master");
+  catatGenerasi(j.targetGeneration);
   return {
     produk: j.produk ?? [],
     vendorPre: j.vendorPre ?? [],
@@ -242,10 +288,11 @@ async function bacaStokChatops(
   warna: string
 ): Promise<{ jumlah: number; ditemukan: boolean }> {
   if (!sku.trim()) return { jumlah: 0, ditemukan: false };
-  const j = await chatopsGet<{ ok: boolean; jumlah: number; ditemukan: boolean }>(
+  const j = await chatopsGet<{ ok: boolean; jumlah: number; ditemukan: boolean; targetGeneration?: string }>(
     "/api/kwas/stok",
     { sku, warna }
   );
+  catatGenerasi(j.targetGeneration);
   return { jumlah: Number(j.jumlah) || 0, ditemukan: Boolean(j.ditemukan) };
 }
 
@@ -340,9 +387,12 @@ export async function cariIdempotency(
   if (idx < 0 || !key) return null;
 
   const tabel = await bacaTabel(def.worksheet);
+  if (def.kolom.some((kolom, index) => tabel.header[index] !== kolom)) {
+    throw new SheetsConfigError(
+      `Header worksheet ${def.worksheet} tidak sesuai. Periksa urutan kolom dan Idempotency Key sebelum menyimpan.`
+    );
+  }
   const iKey = tabel.header.indexOf("Idempotency Key");
-  // Worksheet lama mungkin belum punya kolomnya → tidak ada duplikat.
-  if (iKey < 0) return null;
 
   for (let i = 0; i < tabel.rows.length; i++) {
     if ((tabel.rows[i][iKey] ?? "") === key) {
@@ -397,13 +447,11 @@ export interface MasterData {
   vendorFin: string[];
   /** Peta nama produk → Kode Raw Body, untuk lookup saat menyimpan. */
   produkSku: Record<string, string>;
+  targetGeneration?: string;
+  produkNama?: Record<string, string>;
 }
 
-/**
- * Baca daftar produk dari DB_Master.
- * Kolom "Kode Raw Body" bisa berisi beberapa baris per produk (satu per buyer),
- * jadi diambil nilai pertama yang tidak kosong.
- */
+/** Baca pasangan nama dan SKU dari DB_Master. */
 export async function bacaProduk(): Promise<ProdukMaster[]> {
   const { produk: cfg } = await import("@/config/sheets").then((m) => m.MASTER);
   const tabel = await bacaTabel(cfg.worksheet);
@@ -415,18 +463,13 @@ export async function bacaProduk(): Promise<ProdukMaster[]> {
     );
   }
 
-  const peta = new Map<string, string>();
+  const peta = new Map<string, ProdukMaster>();
   for (const row of tabel.rows) {
     const nama = (row[iNama] ?? "").trim();
     const sku = (row[iSku] ?? "").trim();
-    if (!nama) continue;
-    if (!peta.has(nama)) peta.set(nama, sku);
-    else if (!peta.get(nama) && sku) peta.set(nama, sku);
+    if (nama && sku) peta.set(JSON.stringify([nama, sku]), { nama, sku });
   }
-
-  return [...peta.entries()]
-    .map(([nama, sku]) => ({ nama, sku }))
-    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+  return [...peta.values()].sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 }
 
 /**
@@ -457,7 +500,8 @@ async function bacaVendorProses(
 
       // Kandidat pertama yang terisi dipakai; sisanya tidak perlu dibaca.
       if (unik.size > 0) break;
-    } catch {
+    } catch (err) {
+      if (gasAktif() && !relayAktif()) throw err;
       // Kandidat gagal dibaca → lanjut ke kandidat berikutnya.
     }
   }
@@ -490,18 +534,13 @@ export async function bacaVendor(): Promise<DaftarVendor> {
  */
 export async function bacaProdukDashboard(): Promise<ProdukMaster[]> {
   const tabel = await bacaTabel("DASHBOARD_STOK");
-  const peta = new Map<string, string>();
-
+  const peta = new Map<string, ProdukMaster>();
   for (const row of tabel.rows) {
     const sku = (row[0] ?? "").trim();
     const nama = (row[1] ?? "").trim();
-    if (!sku || !nama) continue;
-    if (!peta.has(nama)) peta.set(nama, sku);
+    if (sku && nama) peta.set(JSON.stringify([nama, sku]), { nama, sku });
   }
-
-  return [...peta.entries()]
-    .map(([nama, sku]) => ({ nama, sku }))
-    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+  return [...peta.values()].sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 }
 
 /**
@@ -553,7 +592,8 @@ async function bacaHeaderMatriks(worksheet: string): Promise<string[]> {
       .slice(2)
       .map((h) => h.trim())
       .filter((h) => h && h.toUpperCase() !== "INHOUSE");
-  } catch {
+  } catch (err) {
+    if (gasAktif() && !relayAktif()) throw err;
     return [];
   }
 }
@@ -586,7 +626,8 @@ export async function bacaVendorDashboard(): Promise<DaftarVendor> {
         return { pre: [...pre].sort(), fin: [...fin].sort() };
       }
     }
-  } catch {
+  } catch (err) {
+    if (gasAktif() && !relayAktif() && (!(err instanceof SheetsAccessError) || err.status !== 404)) throw err;
     // VENDOR_MASTER belum ada → coba matriks.
   }
 
@@ -601,21 +642,37 @@ export async function bacaVendorDashboard(): Promise<DaftarVendor> {
   return bacaVendor();
 }
 
-export async function bacaMaster(): Promise<MasterData> {
-  if (relayAktif()) return bacaMasterChatops();
-
-  const [produkList, vendor] = await Promise.all([
-    gasAktif() ? bacaProdukDashboard() : bacaProduk(),
-    gasAktif() ? bacaVendorDashboard() : bacaVendor(),
-  ]);
-  const produkSku: Record<string, string> = {};
-  for (const p of produkList) produkSku[p.nama] = p.sku;
-  return {
-    produk: produkList.map((p) => p.nama),
-    vendorPre: [...vendor.pre],
-    vendorFin: [...vendor.fin],
-    produkSku,
-  };
+export async function bacaMaster(butuhkanVendor = true): Promise<MasterData> {
+  const { data, targetGeneration } = await denganGenerasi(async () => {
+    if (relayAktif()) return bacaMasterChatops();
+    const [produkList, vendor] = await Promise.all([
+      gasAktif() ? bacaProdukDashboard() : bacaProduk(),
+      butuhkanVendor ? (gasAktif() ? bacaVendorDashboard() : bacaVendor()) : Promise.resolve({ pre: [], fin: [] }),
+    ]);
+    const jumlahNama = new Map<string, number>();
+    for (const p of produkList) jumlahNama.set(p.nama, (jumlahNama.get(p.nama) ?? 0) + 1);
+    const produkSku: Record<string, string> = Object.create(null);
+    const produkNama: Record<string, string> = Object.create(null);
+    const produk: string[] = [];
+    const namaPerSku = new Map<string, string>();
+    for (const p of produkList) {
+      if (namaPerSku.has(p.sku) && namaPerSku.get(p.sku) !== p.nama) throw new SheetsAccessError("SKU memiliki beberapa nama produk. Periksa data produk.");
+      namaPerSku.set(p.sku, p.nama);
+      const label = jumlahNama.get(p.nama)! > 1 ? `${p.nama} (${p.sku})` : p.nama;
+      if (Object.prototype.hasOwnProperty.call(produkSku, label)) throw new SheetsAccessError("Label produk tidak unik. Periksa data produk.");
+      produk.push(label);
+      produkSku[label] = p.sku;
+      produkNama[label] = p.nama;
+    }
+    return {
+      produk,
+      vendorPre: [...vendor.pre],
+      vendorFin: [...vendor.fin],
+      produkSku,
+      produkNama,
+    };
+  });
+  return { ...data, targetGeneration };
 }
 
 /* ========================================================================== *
@@ -907,33 +964,6 @@ export async function bacaRiwayatDashboard(
   return { items, hariIni: jumlahHariIni };
 }
 
-/**
- * Apakah No Transaksi sudah ada di LOG_*. Dipakai sebagai idempotency di
- * mode GAS (GAS sendiri tidak menyimpan idempotency key).
- */
-export async function cariNoTransaksiGas(
-  def: SheetDef,
-  noTransaksi: string
-): Promise<boolean> {
-  const worksheet = def.key === "REJECT" ? "LOG_REJECT" : def.worksheet;
-
-  try {
-    if (!(await worksheetAda(worksheet))) return false;
-    const tabel = await bacaTabel(worksheet);
-    const iNo = tabel.header.findIndex(
-      (h) => h.toLowerCase() === "no transaksi"
-    );
-    if (iNo < 0) return false;
-    return tabel.rows.some(
-      (r) => (r[iNo] ?? "").trim() === noTransaksi
-    );
-  } catch (err) {
-    throw new SheetsAccessError(
-      pesanErrorSheets(err, worksheet),
-      statusDari(err)
-    );
-  }
-}
 
 /* ========================================================================== *
  * Stok SiapPacking per warna (untuk validasi #JUAL)
@@ -959,9 +989,8 @@ export async function hitungStokSiapPacking(
   sku: string
 ): Promise<StokWarna> {
   const cocok = (row: Record<string, string>) => {
-    const nama = row["Nama Produk"] ?? "";
     const kode = row["Kode SKU"] ?? "";
-    return nama === namaProduk || (!!sku && kode === sku);
+    return !!kode && kode === sku;
   };
 
   const [fin, jual] = await Promise.all([

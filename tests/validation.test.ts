@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { SHEETS, BAHAN } from "@/config/sheets";
 import {
   validasiLaporan,
+  parseJumlah,
   buatSkema,
   PESAN,
   type OpsiValidasi,
@@ -433,6 +434,26 @@ describe("#JUAL — penjualan buyer", () => {
  * ========================================================================== */
 
 describe("perilaku umum validasi", () => {
+  it.each([
+    ["1.000", 1000],
+    ["1,000", 1000],
+    ["1.5", 1.5],
+    ["", 0],
+  ])("membaca jumlah %s secara konsisten: %s", (input, expected) => {
+    expect(parseJumlah(input)).toBe(expected);
+    const hasil = cek(SHEETS.INT, {
+      pic: "Budi",
+      produk: "Sendok Kayu Oval",
+      dari: "Sanding",
+      jumlah: input,
+    });
+    if (Number.isInteger(expected) && expected > 0) {
+      expect(hasil.ok && hasil.data.jumlah).toBe(expected);
+    } else {
+      expect(hasil.ok).toBe(false);
+    }
+  });
+
   it("hanya mengembalikan error pertama per field", () => {
     const h = cek(SHEETS.INT, { pic: "Budi", produk: "", dari: "", jumlah: "" });
     expect(h.ok).toBe(false);

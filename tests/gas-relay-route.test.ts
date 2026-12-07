@@ -41,6 +41,7 @@ const MASTER = {
   vendorPre: ["Londo"],
   vendorFin: ["Aris"],
   produkSku: { "Sendok Oval": "RB103002" },
+  targetGeneration: "0",
 };
 
 let dikirim: { action: string; data: Record<string, unknown> }[] = [];
@@ -62,6 +63,7 @@ function bodyInternal(extra: Record<string, unknown> = {}) {
     sheet: "INT",
     pic: "Budi",
     idempotencyKey: "key-relay-1",
+    expectedTargetGeneration: "0",
     data: {
       produk: "Sendok Oval",
       arah: "Maju",
@@ -104,6 +106,17 @@ beforeEach(() => {
 });
 
 describe("POST /api/laporan — mode relay", () => {
+  it("tetap menerima laporan melalui relay di produksi", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const res = await POST(reqPost(bodyInternal()));
+      expect(res.status).toBe(201);
+      expect(dikirim).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("membaca master dari relay dan mengirim LOG_INTERNAL", async () => {
     const res = await POST(reqPost(bodyInternal()));
 

@@ -15,8 +15,8 @@ import PinGate from "@/components/PinGate";
 
 export const dynamic = "force-dynamic";
 
-export default function Page() {
-  if (authDiaktifkan() && !sudahLogin()) {
+export default async function Page() {
+  if (authDiaktifkan() && !(await sudahLogin())) {
     return <PinGate />;
   }
 

@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KWaS COMMAND — Closed-Loop Floor Engine · Node 01</title>
+    <link rel="stylesheet" href="/admin/tailwind.css">
+    <script src="/admin/lucide-0.468.0.min.js"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes popIn {
+            from { transform: scale(0.95); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .popover-enter {
+            animation: popIn 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Drawer Edit Stok: kunci scroll halaman di belakang drawer.
+           body diberi posisi fixed + offset top dari JS agar posisi scroll
+           tidak meloncat dan bisa dipulihkan persis saat drawer ditutup. */
+        body.drawer-open {
+            position: fixed;
+            left: 0;
+            right: 0;
+            width: 100%;
+            overflow: hidden;
+        }
+        /* Tinggi drawer mengikuti viewport dinamis (aman saat address bar
+           mobile muncul/hilang). 100vh dipakai sebagai fallback. */
+        #product-panel {
+            height: 100vh;
+            height: 100dvh;
+        }
+        /* Area tengah drawer: tab + toolbar tetap, hanya daftar vendor yang
+           menggulir (diatur oleh kartu matriks). */
+        #panel-cards-container {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Hide number input arrows for cleaner bulk grid */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* Navigation pill states */
+        .tab-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.375rem 0.875rem;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .tab-pill:hover {
+            color: #0f172a;
+            background: #ffffff;
+        }
+        .tab-pill.active {
+            background: #ffffff;
+            color: #020617;
+            font-weight: 800;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+        .tab-pill.active i {
+            color: #4f46e5;
+        }
+        /* KPI highlight state */
+        .kpi-card {
+            transition: all 0.15s ease;
+        }
+        .kpi-card.active {
+            box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #ffffff;
+        }
+        /* Vendor matrix sub-tab states */
+        .sub-pill {
+            padding: 0.375rem 0.875rem;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .sub-pill:hover {
+            color: #0f172a;
+        }
+        .sub-pill.active {
+            background: #0f172a;
+            color: #ffffff;
+        }
+        /* Protocol guide snippet panes */
+        .sub-hidden {
+            display: none !important;
+        }
+        .snippet-quick {
+            display: none;
+        }
+        body.quick-mode .snippet-quick {
+            display: block;
+        }
+        body.quick-mode .snippet-form {
+            display: none;
+        }
+        /* Dialog visibility */
+        .dialog-backdrop {
+            display: none;
+        }
+        .dialog-backdrop.show {
+            display: flex;
+        }
+    </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-900 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-800 pb-20">
+
+    <!-- ========================================== -->
+    <!-- TOP NAVIGATION BAR (KWaS COMMAND)          -->
+    <!-- ========================================== -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 lg:px-6 py-2.5">
+        <div class="max-w-[1720px] mx-auto flex flex-wrap items-center justify-between gap-3">
+
+            <!-- Left: Brand Identity -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-slate-950 flex items-center justify-center shadow-sm shrink-0">
+                    <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="6 4 20 12 6 20 6 4" fill="currentColor" fill-opacity="0.2"></polygon>
+                    </svg>
+                </div>
+                <div class="leading-tight">
+                    <h1 class="text-sm font-extrabold tracking-tight text-slate-950">KWaS COMMAND</h1>
+                    <p class="text-[11px] font-medium text-slate-400">Closed-Loop Floor Engine &middot; Node 01</p>
+                </div>
+            </div>
+
+            <!-- Center: 4 Pill Navigation Tabs -->
+            <nav class="order-3 lg:order-2 w-full lg:w-auto overflow-x-auto custom-scrollbar">
+                <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/70 min-w-max">
+                    <button onclick="switchTab('whatsapp')" id="tab-btn-whatsapp" class="tab-pill active">
+                        <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                        <span>Gateway WhatsApp</span>
+                        <span id="wa-count-pill" class="ml-0.5 px-1.5 py-0.2 rounded-md text-[10px] font-mono font-bold bg-emerald-100 text-emerald-700">0</span>
+                    </button>
+                    <button onclick="switchTab('inventori')" id="tab-btn-inventori" class="tab-pill">
+                        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                        <span>Master Inventori</span>
+                    </button>
+                    <button onclick="switchTab('vendor')" id="tab-btn-vendor" class="tab-pill">
+                        <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+                        <span>Vendor Eksternal</span>
+                    </button>
+                    <button onclick="switchTab('ledger')" id="tab-btn-ledger" class="tab-pill">
+                        <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                        <span>Audit Ledger</span>
+                        <span id="ledger-count-pill" class="ml-0.5 px-1.5 py-0.2 rounded-md text-[10px] font-mono font-bold bg-indigo-100 text-indigo-700">0</span>
+                    </button>
+                </div>
+            </nav>
+
+            <!-- Right: Live Metrics + Status + Pengaturan -->
+            <div class="order-2 lg:order-3 flex items-center gap-3">
+                <div class="hidden xl:flex items-center gap-4 border-r border-slate-200 pr-4">
+                    <div class="text-right">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Asset On-Floor</p>
+                        <p class="text-xs font-mono font-extrabold text-slate-900">
+                            <span id="heroAssetVal">---</span> <span class="text-[10px] font-sans font-semibold text-slate-500">PCS</span>
+                        </p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">SKU Registered</p>
+                        <p class="text-xs font-mono font-extrabold text-slate-900">
+                            <span id="heroSkuVal">--</span> <span class="text-[10px] font-sans font-semibold text-slate-500">SKU</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200" title="Status koneksi gateway WhatsApp">
+                        <span id="pulseBeacon" class="w-2 h-2 rounded-full bg-slate-300"></span>
+                        <span id="statusText" class="text-[10px] font-mono font-bold tracking-tight text-slate-600">CONNECTING</span>
+                    </div>
+                    <button onclick="openModal('modalSettings')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 transition-all cursor-pointer">
+                        <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Pengaturan</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- MAIN WORKSPACE CONTAINER                   -->
+    <!-- ========================================== -->
+    <main class="max-w-[1720px] mx-auto px-4 lg:px-6 py-5">
+
+        <!-- ========================================== -->
+        <!-- TAB 1: GATEWAY WHATSAPP                    -->
+        <!-- ========================================== -->
+        <section id="view-whatsapp" class="space-y-4">
+            <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)] gap-4">
+
+                <!-- Left: Scanner Core -->
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 flex flex-col gap-4">
+                    <div>
+                        <p class="text-[11px] font-extrabold uppercase tracking-widest text-emerald-600 mb-1">DEVICE AUTHENTICATION</p>
+                        <h2 class="text-base font-extrabold text-slate-950 tracking-tight">Tautkan Perangkat WhatsApp</h2>
+                        <p class="text-xs text-slate-500 mt-1 leading-relaxed">Buka WhatsApp &gt; Perangkat Tertaut &gt; Pindai matrix optik di bawah untuk autentikasi Baileys runtime.</p>
+                    </div>
+
+                    <div class="relative rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 min-h-[260px] flex items-center justify-center overflow-hidden">
+                        <!-- Corner marks -->
+                        <span class="absolute top-2 left-2 w-5 h-5 border-t-2 border-l-2 border-slate-300 rounded-tl-md"></span>
+                        <span class="absolute top-2 right-2 w-5 h-5 border-t-2 border-r-2 border-slate-300 rounded-tr-md"></span>
+                        <span class="absolute bottom-2 left-2 w-5 h-5 border-b-2 border-l-2 border-slate-300 rounded-bl-md"></span>
+                        <span class="absolute bottom-2 right-2 w-5 h-5 border-b-2 border-r-2 border-slate-300 rounded-br-md"></span>
+
+                        <div id="chamberPending" class="flex flex-col items-center gap-2 text-slate-400">
+                            <i data-lucide="loader-circle" class="w-6 h-6 animate-spin"></i>
+                            <span class="text-[10px] font-mono font-bold tracking-wider">MEMULAI SOCKET...</span>
+                        </div>
+
+                        <img id="qrImage" class="w-56 h-56 rounded-xl bg-white p-2 shadow-sm" src="" alt="WhatsApp QR Matrix" style="display:none;">
+
+                        <div id="chamberConnected" class="flex-col items-center gap-2 text-emerald-600 px-4 text-center" style="display:none;">
+                            <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                                <i data-lucide="check" class="w-6 h-6"></i>
+                            </div>
+                            <span class="text-[11px] font-mono font-extrabold tracking-wider">GATEWAY ONLINE &middot; LISTENING</span>
+                            <span class="text-[10px] font-mono text-slate-500" id="waUserDetail">Device Ready</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button onclick="restartWA()" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>Restart Socket</span>
+                        </button>
+                        <button onclick="logoutWA()" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-all cursor-pointer">
+                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                            <span>Revoke Session</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right: Protocol Guide -->
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div>
+                            <p class="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 mb-1">FLOOR PROTOCOL SPEC</p>
+                            <h2 class="text-base font-extrabold text-slate-950 tracking-tight">Panduan Format Laporan WhatsApp</h2>
+                            <p class="text-xs text-slate-500 mt-1 leading-relaxed">Sintaks pelaporan transaksi lantai produksi. PIC &amp; nomor telepon terekam otomatis dari profil WhatsApp pengirim.</p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+                                <button type="button" class="proto-pill sub-pill active" onclick="switchProtoTab('form', this)">Form Rapi</button>
+                                <button type="button" class="proto-pill sub-pill" onclick="switchProtoTab('quick', this)">Satu Baris</button>
+                            </div>
+                            <button type="button" onclick="copyFullGuide()" title="Salin panduan lengkap untuk grup WhatsApp" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                                <i data-lucide="copy" class="w-3 h-3"></i>
+                                <span class="hidden md:inline">Salin Semua</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Help Banner -->
+                    <div class="rounded-2xl bg-slate-950 text-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-400/15 text-emerald-300 text-[10px] font-extrabold tracking-wider shrink-0">PANDUAN INTERAKTIF</span>
+                            <p class="text-[11px] text-slate-300 leading-snug">Lupa format laporan? Ketik <strong class="text-white">#HELP</strong> di WhatsApp untuk panduan format lengkap &amp; contoh.</p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="showHelpGuide()" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold text-slate-950 bg-white hover:bg-slate-200 transition-colors cursor-pointer">Lihat #HELP</button>
+                            <button type="button" onclick="copyProtoTemplate('#HELP')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white bg-white/10 hover:bg-white/20 transition-colors cursor-pointer">
+                                <i data-lucide="copy" class="w-3 h-3"></i>
+                                <span>Salin #HELP</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Protocol Bento Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-3">
+
+                        <!-- CARD 1: #INT -->
+                        <div class="proto-bento-card rounded-2xl border border-slate-200 bg-slate-50/40 p-3.5 flex flex-col gap-3" data-proto="INT">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-800 text-[10px] font-mono font-extrabold">#INT</span>
+                                    <span class="text-xs font-extrabold text-slate-900">Internal Pabrik</span>
+                                </div>
+                                <button type="button" onclick="copyActiveProto(this, '#INT')" title="Salin template ini" class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
+                                    <i data-lucide="copy" class="w-3 h-3"></i>
+                                    <span>Salin</span>
+                                </button>
+                            </div>
+                            <div class="rounded-xl bg-white border border-slate-200 p-2.5 overflow-x-auto custom-scrollbar">
+                                <pre class="snippet-content snippet-form text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#INT
+Produk: Sutil Kayu Panjang
+Dari: Finishing
+Ke: SiapPacking
+Jumlah: 500
+Warna: MR DIY
+Catatan: Lolos QC</code></pre>
+                                <pre class="snippet-content snippet-quick text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#INT Sutil Kayu Panjang | Finishing -&gt; SiapPacking | 500 | MR DIY | Lolos QC</code></pre>
+                            </div>
+                            <div class="space-y-1.5">
+                                <div>
+                                    <span class="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Stasiun Alur Proses</span>
+                                    <span class="block text-[10.5px] font-mono text-slate-600 leading-snug">Sanding &bull; PreFinishing &bull; Finishing &bull; SiapPacking &bull; Packing</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Aturan Mutasi</span>
+                                    <span class="block text-[10.5px] font-mono text-slate-600 leading-snug">Hanya ke tahap berikutnya (tidak boleh melompat) &bull; Wajib isi Warna: MR DIY / Pendopo saat melewati Finishing, SiapPacking, atau Packing</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CARD 2: #PRE -->
+                        <div class="proto-bento-card rounded-2xl border border-indigo-200 bg-indigo-50/40 p-3.5 flex flex-col gap-3" data-proto="PRE">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[10px] font-mono font-extrabold">#PRE</span>
+                                    <span class="text-xs font-extrabold text-slate-900">Vendor Pre-Finishing</span>
+                                </div>
+                                <button type="button" onclick="copyActiveProto(this, '#PRE')" title="Salin template ini" class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
+                                    <i data-lucide="copy" class="w-3 h-3"></i>
+                                    <span>Salin</span>
+                                </button>
+                            </div>
+                            <div class="rounded-xl bg-white border border-indigo-100 p-2.5 overflow-x-auto custom-scrollbar">
+                                <pre class="snippet-content snippet-form text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#PRE
+Produk: Sutil Kayu Panjang
+Vendor: Londo
+Aksi: Terima
+Bahan: Vendor
+Jumlah: 1000
+Catatan: Pembelian vendor</code></pre>
+                                <pre class="snippet-content snippet-quick text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#PRE Sutil Kayu Panjang | Londo | Terima | 1000 | Vendor</code></pre>
+                            </div>
+                            <div class="space-y-1.5">
+                                <div>
+                                    <span class="block text-[9px] font-extrabold uppercase tracking-wider text-indigo-400">Sumber Bahan</span>
+                                    <span class="block text-[10.5px] font-mono text-slate-600 leading-snug">Vendor: hanya Terima ke PreFinishing &bull; Kwas: Kirim tanpa potong stok, Terima ke PreFinishing</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[9px] font-extrabold uppercase tracking-wider text-indigo-400">Aksi Lain (Tanpa Bahan)</span>
+                                    <span class="block text-[10.5px] font-mono text-slate-600 leading-snug">Mampir: saldo vendor &rarr; INHOUSE &bull; Lanjut: INHOUSE &rarr; vendor &bull; Keduanya tidak mengubah WIP</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CARD 3: #FIN -->
+                        <div class="proto-bento-card rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 flex flex-col gap-3" data-proto="FIN">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[10px] font-mono font-extrabold">#FIN</span>
+                                    <span class="text-xs font-extrabold text-slate-900">Vendor Finishing</span>
+                                </div>
+                                <button type="button" onclick="copyActiveProto(this, '#FIN')" title="Salin template ini" class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
+                                    <i data-lucide="copy" class="w-3 h-3"></i>
+                                    <span>Salin</span>
+                                </button>
+                            </div>
+
+                            <div class="inline-flex p-1 rounded-xl bg-white border border-sky-100 w-fit">
+                                <button type="button" class="proto-sub-pill sub-pill active" onclick="switchFinSub('mrdiy', this)">Finishing MR DIY</button>
+                                <button type="button" class="proto-sub-pill sub-pill" onclick="switchFinSub('pendopo', this)">Finishing Pendopo</button>
+                            </div>
+
+                            <div class="rounded-xl bg-white border border-sky-100 p-2.5 overflow-x-auto custom-scrollbar">
+                                <!-- Pilihan 1: Finishing MR DIY -->
+                                <div class="proto-fin-pane proto-fin-mrdiy">
+                                    <pre class="snippet-content snippet-form text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#FIN
+Produk: Sutil Besar
+Vendor: Aris
+Aksi: Kirim
+Jumlah: 250
+Asal: PreFinishing
+Warna: MR DIY
+Catatan: Oiling natural
+
+#FIN
+Produk: Sutil Besar
+Vendor: Aris
+Aksi: Terima
+Jumlah: 210
+Warna: MR DIY
+Catatan: Lolos QC</code></pre>
+                                    <pre class="snippet-content snippet-quick text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#FIN Sutil Besar | Aris | Kirim | 250 | PreFinishing | MR DIY
+#FIN Sutil Besar | Aris | Terima | 210 | MR DIY</code></pre>
+                                </div>
+
+                                <!-- Pilihan 2: Finishing Pendopo -->
+                                <div class="proto-fin-pane proto-fin-pendopo sub-hidden">
+                                    <pre class="snippet-content snippet-form text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#FIN
+Produk: Sutil Besar
+Vendor: Aris
+Aksi: Kirim
+Jumlah: 250
+Asal: Sanding
+Warna: Pendopo
+Catatan: Oiling natural
+
+#FIN
+Produk: Sutil Besar
+Vendor: Aris
+Aksi: Terima
+Jumlah: 210
+Warna: Pendopo
+Catatan: Lolos QC</code></pre>
+                                    <pre class="snippet-content snippet-quick text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#FIN Sutil Besar | Aris | Kirim | 250 | Sanding | Pendopo
+#FIN Sutil Besar | Aris | Terima | 210 | Pendopo</code></pre>
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <div>
+                                    <span class="block text-[9px] font-extrabold uppercase tracking-wider text-sky-400">Pilihan Finishing</span>
+                                    <span class="block text-[10.5px] font-mono text-slate-600 leading-snug">MR DIY / Pendopo lewat field Warna &bull; Saldo vendor gabungan, dipisah saat Terima</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[9px] font-extrabold uppercase tracking-wider text-sky-400">Aturan Aksi</span>
+                                    <span class="block text-[10.5px] font-mono text-slate-600 leading-snug">Kirim: wajib Asal (Sanding / PreFinishing), stok asal berkurang &bull; Terima: otomatis masuk SiapPacking sesuai Warna</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CARD 4: #REJECT -->
+                        <div class="proto-bento-card rounded-2xl border border-rose-200 bg-rose-50/40 p-3.5 flex flex-col gap-3" data-proto="REJECT">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[10px] font-mono font-extrabold">#REJECT</span>
+                                    <span class="text-xs font-extrabold text-slate-900">Reject Vendor Finishing</span>
+                                </div>
+                                <button type="button" onclick="copyActiveProto(this, '#REJECT')" title="Salin template ini" class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
+                                    <i data-lucide="copy" class="w-3 h-3"></i>
+                                    <span>Salin</span>
+                                </button>
+                            </div>
+                            <div class="rounded-xl bg-white border border-rose-100 p-2.5 overflow-x-auto custom-scrollbar">
+                                <pre class="snippet-content snippet-form text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#REJECT
+Produk: Sutil Besar
+Vendor: Aris
+Aksi: Lapor
+Jumlah: 20
+Alasan: Cat belang</code></pre>
+                                <pre class="snippet-content snippet-quick text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#REJECT Sutil Besar | Aris | Lapor | 20 | Cat belang</code></pre>
+                            </div>
+                            <div>
+                                <span class="block text-[9px] font-extrabold uppercase tracking-wider text-rose-400">Pilihan Aksi</span>
+                                <span class="block text-[10.5px] font-mono text-slate-600 leading-snug">Lapor: Tetap di vendor &bull; Tarik: Dikirim kembali ke pabrik (masuk PreFin)</span>
+                            </div>
+                        </div>
+
+                        <!-- CARD 5: #JUAL -->
+                        <div class="proto-bento-card rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 flex flex-col gap-3" data-proto="JUAL">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-mono font-extrabold">#JUAL</span>
+                                    <span class="text-xs font-extrabold text-slate-900">Penjualan Buyer</span>
+                                </div>
+                                <button type="button" onclick="copyActiveProto(this, '#JUAL')" title="Salin template ini" class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
+                                    <i data-lucide="copy" class="w-3 h-3"></i>
+                                    <span>Salin</span>
+                                </button>
+                            </div>
+                            <div class="rounded-xl bg-white border border-emerald-100 p-2.5 overflow-x-auto custom-scrollbar">
+                                <pre class="snippet-content snippet-form text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#JUAL
+Produk: Sutil Besar
+Jumlah: 200
+Buyer: Toko Maju Jaya
+Warna: MR DIY
+Invoice: INV/2026/001
+Catatan: Truk Ekspedisi</code></pre>
+                                <pre class="snippet-content snippet-quick text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#JUAL Toko Maju Jaya | Sutil Besar | 200 | MR DIY | INV/2026/001 | Truk Ekspedisi</code></pre>
+                            </div>
+                            <div>
+                                <span class="block text-[9px] font-extrabold uppercase tracking-wider text-emerald-400">Aturan Pengurangan</span>
+                                <span class="block text-[10.5px] font-mono text-slate-600 leading-snug">Buyer bebas dicatat di log &bull; Stok Packing dipotong berdasarkan Warna &bull; Tanpa Invoice, bagian terakhir adalah Catatan</span>
+                            </div>
+                        </div>
+
+                        <!-- CARD 6: #AWAL -->
+                        <div class="proto-bento-card rounded-2xl border border-amber-200 bg-amber-50/40 p-3.5 flex flex-col gap-3" data-proto="AWAL">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-mono font-extrabold">#AWAL</span>
+                                    <span class="text-xs font-extrabold text-slate-900">Stok Awal (Sanding)</span>
+                                </div>
+                                <button type="button" onclick="copyActiveProto(this, '#AWAL')" title="Salin template ini" class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
+                                    <i data-lucide="copy" class="w-3 h-3"></i>
+                                    <span>Salin</span>
+                                </button>
+                            </div>
+                            <div class="rounded-xl bg-white border border-amber-100 p-2.5 overflow-x-auto custom-scrollbar">
+                                <pre class="snippet-content snippet-form text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#AWAL
+Produk: Sutil Besar
+Jumlah: 1000
+Catatan: Opname Awal Bulan</code></pre>
+                                <pre class="snippet-content snippet-quick text-[10.5px] font-mono leading-relaxed text-slate-700 whitespace-pre"><code>#AWAL Sutil Besar | 1000</code></pre>
+                            </div>
+                            <div>
+                                <span class="block text-[9px] font-extrabold uppercase tracking-wider text-amber-500">Penyimpanan Langsung</span>
+                                <span class="block text-[10.5px] font-mono text-slate-600 leading-snug">Menimpa saldo kolom Sanding &bull; Tanpa konfirmasi, langsung tersimpan</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Command HUD Bar -->
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 flex flex-wrap items-center gap-3">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Pintasan WhatsApp:</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="copyProtoTemplate('#HELP')" title="Salin #HELP" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-slate-300 cursor-pointer">
+                                <span class="text-[10px] font-mono font-extrabold text-slate-800">#HELP</span>
+                                <span class="text-[10px] text-slate-500">Panduan Format</span>
+                            </button>
+                            <button type="button" onclick="copyProtoTemplate('#STATUS')" title="Salin #STATUS" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-slate-300 cursor-pointer">
+                                <span class="text-[10px] font-mono font-extrabold text-slate-800">#STATUS</span>
+                                <span class="text-[10px] text-slate-500">Cek Koneksi</span>
+                            </button>
+                            <button type="button" onclick="copyProtoTemplate('#PRODUK')" title="Salin #PRODUK" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-slate-300 cursor-pointer">
+                                <span class="text-[10px] font-mono font-extrabold text-slate-800">#PRODUK</span>
+                                <span class="text-[10px] text-slate-500">Daftar SKU Aktif</span>
+                            </button>
+                            <button type="button" onclick="copyProtoTemplate('#VENDOR')" title="Salin #VENDOR" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-slate-300 cursor-pointer">
+                                <span class="text-[10px] font-mono font-extrabold text-slate-800">#VENDOR</span>
+                                <span class="text-[10px] text-slate-500">Daftar Vendor</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: MASTER INVENTORI                    -->
+        <!-- ========================================== -->
+        <section id="view-inventori" class="hidden space-y-4">
+
+            <!-- Colorful KPI Summary Cards (Click to Highlight Column Group) -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <button onclick="toggleGroupHighlight('all')" id="kpi-card-all" class="kpi-card active text-left p-3.5 rounded-2xl bg-white border-2 border-slate-900 shadow-sm cursor-pointer hover:shadow-md">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Aset</span>
+                        <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center"><i data-lucide="layers" class="w-4 h-4"></i></span>
+                    </div>
+                    <p id="kpi-val-total" class="text-2xl font-mono font-extrabold text-slate-950 mt-1.5">0</p>
+                    <p class="text-[10px] font-semibold text-slate-400 mt-0.5">Semua kolom aktif</p>
+                </button>
+
+                <button onclick="toggleGroupHighlight('vendor')" id="kpi-card-vendor" class="kpi-card text-left p-3.5 rounded-2xl bg-indigo-50/60 border-2 border-indigo-200/80 cursor-pointer hover:border-indigo-400 hover:shadow-md">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Di Vendor</span>
+                        <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center"><i data-lucide="truck" class="w-4 h-4"></i></span>
+                    </div>
+                    <p id="kpi-val-vendor" class="text-2xl font-mono font-extrabold text-indigo-950 mt-1.5">0</p>
+                    <p class="text-[10px] font-semibold text-indigo-600/80 mt-0.5">V. PRE + V. FIN</p>
+                </button>
+
+                <button onclick="toggleGroupHighlight('finishing')" id="kpi-card-finishing" class="kpi-card text-left p-3.5 rounded-2xl bg-sky-50/60 border-2 border-sky-200/80 cursor-pointer hover:border-sky-400 hover:shadow-md">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-sky-700">Proses Finishing</span>
+                        <span class="w-7 h-7 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center"><i data-lucide="paintbrush" class="w-4 h-4"></i></span>
+                    </div>
+                    <p id="kpi-val-finishing" class="text-2xl font-mono font-extrabold text-sky-950 mt-1.5">0</p>
+                    <p class="text-[10px] font-semibold text-sky-600/80 mt-0.5">FIN MR DIY + PENDOPO</p>
+                </button>
+
+                <button onclick="toggleGroupHighlight('packing')" id="kpi-card-packing" class="kpi-card text-left p-3.5 rounded-2xl bg-emerald-50/60 border-2 border-emerald-200/80 cursor-pointer hover:border-emerald-400 hover:shadow-md">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Siap &amp; Packing</span>
+                        <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center"><i data-lucide="package-check" class="w-4 h-4"></i></span>
+                    </div>
+                    <p id="kpi-val-packing" class="text-2xl font-mono font-extrabold text-emerald-950 mt-1.5">0</p>
+                    <p class="text-[10px] font-semibold text-emerald-600/80 mt-0.5">SIAP + PACK (Semua Buyer)</p>
+                </button>
+
+                <button onclick="toggleGroupHighlight('reject')" id="kpi-card-reject" class="kpi-card text-left p-3.5 rounded-2xl bg-rose-50/60 border-2 border-rose-200/80 cursor-pointer hover:border-rose-400 hover:shadow-md col-span-2 sm:col-span-1">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Total Reject</span>
+                        <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center"><i data-lucide="shield-alert" class="w-4 h-4"></i></span>
+                    </div>
+                    <p id="kpi-val-reject" class="text-2xl font-mono font-extrabold text-rose-950 mt-1.5">0</p>
+                    <p class="text-[10px] font-semibold text-rose-600/80 mt-0.5">Kolom REJECT</p>
+                </button>
+            </div>
+
+            <!-- Action Toolbar -->
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Search -->
+                    <div class="relative w-full sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="inventorySearch" oninput="filterProducts()" placeholder="Cari kode raw body atau nama produk..." class="w-full pl-9 pr-8 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all">
+                        <button type="button" id="inventorySearchClear" onclick="clearProductSearch()" title="Bersihkan pencarian" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer" style="display: none;">&times;</button>
+                    </div>
+
+                    <!-- Toggle: Mode Ketik Langsung (Bulk Direct-Input Mode) -->
+                    <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 cursor-pointer transition-all select-none" id="bulk-toggle-wrapper">
+                        <input type="checkbox" id="bulk-mode-toggle" onchange="toggleBulkMode()" class="sr-only">
+                        <div id="bulk-switch-track" class="w-9 h-5 rounded-full bg-slate-200 relative transition-colors">
+                            <div id="bulk-switch-thumb" class="w-4 h-4 rounded-full bg-white shadow-sm absolute top-0.5 left-0.5 transition-transform"></div>
+                        </div>
+                        <div class="leading-tight">
+                            <span class="text-xs font-extrabold text-slate-800 block">Mode Ketik Langsung</span>
+                            <span class="text-[10px] text-slate-500 block">Edit massal semua kolom sekaligus</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                        <span class="text-[10px] font-bold uppercase text-slate-400">PIC:</span>
+                        <input type="text" id="active-pic-input" value="Admin Dashboard Web" class="w-32 text-xs font-bold text-slate-800 bg-transparent outline-none">
+                    </div>
+                    <button onclick="openModal('modalProduct')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-slate-950 hover:bg-slate-800 shadow-sm transition-all cursor-pointer">
+                        <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
+                        <span>SKU Baru</span>
+                    </button>
+                    <button onclick="resetMonthlyBalances()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50/70 border border-rose-200 hover:bg-rose-100 transition-all cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>Reset Saldo Bulanan</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- CORE LEDGER TABLE (SEPARATE DIRECT-EDIT COLUMNS) -->
+            <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                <div class="px-4 py-2 bg-gradient-to-r from-slate-50 via-indigo-50/30 to-emerald-50/30 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div class="flex items-center gap-2 text-slate-600 font-medium">
+                        <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5 text-indigo-600"></i>
+                        <span><strong>Klik angka di kolom mana saja</strong> untuk langsung edit cepat. Kolom V. PRE, V. FIN &amp; REJECT dibuka sebagai editor per-vendor &mdash; totalnya dihitung otomatis oleh formula Sheets.</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 font-mono text-[10px]">
+                        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Sanding/PreFin</span>
+                        <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold">Vendor</span>
+                        <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">Finishing</span>
+                        <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-800 font-bold">Siap Pack</span>
+                        <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Packing</span>
+                        <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">Reject</span>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-[10px] font-extrabold uppercase tracking-wider">
+                                <th class="py-3 px-3.5 sticky left-0 bg-slate-50 z-20 text-slate-600 border-r border-slate-200/70">KODE RAW BODY</th>
+                                <th class="py-3 px-3.5 bg-slate-50 text-slate-600 border-r border-slate-200/70">NAMA PRODUK</th>
+
+                                <!-- Amber Group -->
+                                <th class="py-3 px-2.5 text-center bg-amber-50 text-amber-800 border-b-2 border-amber-300" data-col-group="awal">SANDING</th>
+                                <th class="py-3 px-2.5 text-center bg-amber-50 text-amber-800 border-b-2 border-amber-300 border-r border-amber-200/60" data-col-group="awal">PREFIN</th>
+
+                                <!-- Indigo Group -->
+                                <th class="py-3 px-2.5 text-center bg-indigo-50 text-indigo-800 border-b-2 border-indigo-300" data-col-group="vendor">V. PRE</th>
+                                <th class="py-3 px-2.5 text-center bg-indigo-50 text-indigo-800 border-b-2 border-indigo-300 border-r border-indigo-200/60" data-col-group="vendor">V. FIN</th>
+
+                                <!-- Sky Group -->
+                                <th class="py-3 px-2.5 text-center bg-sky-50 text-sky-800 border-b-2 border-sky-300" data-col-group="finishing">FIN MR DIY</th>
+                                <th class="py-3 px-2.5 text-center bg-sky-50 text-sky-800 border-b-2 border-sky-300 border-r border-sky-200/60" data-col-group="finishing">FIN PENDOPO</th>
+
+                                <!-- Teal Group -->
+                                <th class="py-3 px-2.5 text-center bg-teal-50 text-teal-800 border-b-2 border-teal-300" data-col-group="packing">SIAP MR DIY</th>
+                                <th class="py-3 px-2.5 text-center bg-teal-50 text-teal-800 border-b-2 border-teal-300 border-r border-teal-200/60" data-col-group="packing">SIAP PENDOPO</th>
+
+                                <!-- Emerald Group -->
+                                <th class="py-3 px-2.5 text-center bg-emerald-50 text-emerald-800 border-b-2 border-emerald-300" data-col-group="packing">PACK MR DIY</th>
+                                <th class="py-3 px-2.5 text-center bg-emerald-50 text-emerald-800 border-b-2 border-emerald-300 border-r border-emerald-200/60" data-col-group="packing">PACK PENDOPO</th>
+
+                                <!-- Slate Summary -->
+                                <th class="py-3 px-3 text-right bg-slate-100 text-slate-900 border-b-2 border-slate-300">TOTAL ASET</th>
+
+                                <!-- Rose Reject -->
+                                <th class="py-3 px-2.5 text-center bg-rose-50 text-rose-700 border-b-2 border-rose-300" data-col-group="reject">REJECT</th>
+
+                                <!-- Row Action -->
+                                <th class="py-3 px-3 text-center bg-slate-50 text-slate-600 sticky right-0 z-10 border-l border-slate-200/70">AKSI</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productTableBody" class="divide-y divide-slate-100 text-xs">
+                            <tr><td colspan="15" class="py-10 text-center text-slate-400">Menghubungkan ke Google Sheets...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Sinkronisasi live dengan <strong>DASHBOARD_STOK</strong> &amp; <strong>DB_Master</strong> (KWaS_PRODUKSI_LIVE).</span>
+                    <span id="inventory-row-info" class="font-mono font-bold text-slate-700">0 SKU ditampilkan</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: VENDOR EKSTERNAL                    -->
+        <!-- ========================================== -->
+        <section id="view-vendor" class="hidden space-y-4">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                    <p class="text-[11px] font-extrabold uppercase tracking-widest text-indigo-600 mb-1">PARTNERSHIP NETWORK</p>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Direktori Subkontraktor</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Matriks holding akun vendor Pre-Finishing dan Finishing. Saldo per vendor bisa disesuaikan lewat Panel Edit produk, atau lewat transaksi WhatsApp berlog (#PRE, #FIN, #REJECT).</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="loadDashboardData()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer w-fit">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>Refresh</span>
+                    </button>
+                    <button onclick="openModal('modalVendor')" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-slate-950 hover:bg-slate-800 shadow-sm transition-all cursor-pointer w-fit">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>Tambah Vendor</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse whitespace-nowrap text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-4">Kode</th>
+                                <th class="py-3 px-4">Nama Entitas Vendor</th>
+                                <th class="py-3 px-4">Kategori</th>
+                                <th class="py-3 px-4">Kontak PIC</th>
+                                <th class="py-3 px-4">Nomor Telepon</th>
+                                <th class="py-3 px-4">Lokasi / Keterangan</th>
+                                <th class="py-3 px-4 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vendorTableBody" class="divide-y divide-slate-100">
+                            <tr><td colspan="7" class="py-10 text-center text-slate-400">Memuat data mitra...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 3: AUDIT LEDGER                        -->
+        <!-- ========================================== -->
+        <section id="view-ledger" class="hidden space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <p class="text-[11px] font-extrabold uppercase tracking-widest text-violet-600 mb-1">MUTATION JOURNAL</p>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">Jurnal Transaksi Realtime &amp; Rollback</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Semua transaksi terikat double-entry invariant. Kesalahan input dapat dibatalkan secara aman.</p>
+                </div>
+                <button onclick="loadDashboardData()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-sm transition-all cursor-pointer w-fit">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    <span>Refresh Mutasi</span>
+                </button>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                <div class="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+                    <div class="relative w-full sm:w-72">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="ledgerSearch" oninput="renderLogs(cachedLogs)" placeholder="Cari TRX, SKU, vendor, keterangan..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:border-indigo-500 outline-none">
+                    </div>
+                    <span id="ledger-summary-text" class="text-[11px] font-mono font-bold text-slate-500">0 entri tercatat</span>
+                </div>
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse whitespace-nowrap text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-4">Timestamp</th>
+                                <th class="py-3 px-4">ID Referensi</th>
+                                <th class="py-3 px-4">Tipe</th>
+                                <th class="py-3 px-4">Produk (Raw Body)</th>
+                                <th class="py-3 px-4">Alur Perpindahan</th>
+                                <th class="py-3 px-4 text-right">Kuantitas</th>
+                                <th class="py-3 px-4">Keterangan</th>
+                                <th class="py-3 px-4">Status</th>
+                                <th class="py-3 px-4 text-right">Koreksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logTableBody" class="divide-y divide-slate-100">
+                            <tr><td colspan="9" class="py-10 text-center text-slate-400">Memuat riwayat transaksi...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- FLOATING BAR: MODE KETIK LANGSUNG (BULK)   -->
+    <!-- ========================================== -->
+    <div id="bulk-floating-bar" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 hidden items-center gap-4 px-5 py-3 rounded-2xl bg-slate-950 text-white shadow-2xl border border-slate-700/80">
+        <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span class="text-xs font-bold"><span id="bulk-change-count" class="font-mono text-amber-400 text-sm">0</span> perubahan belum disimpan</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="discardBulkChanges()" class="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer">Batal</button>
+            <button onclick="commitBulkChanges()" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-extrabold text-slate-950 bg-emerald-400 hover:bg-emerald-300 transition-colors cursor-pointer">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span>Simpan Semua Perubahan</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- INLINE CELL POPOVER EDITOR                 -->
+    <!-- ========================================== -->
+    <div id="inline-popover" class="fixed z-50 hidden w-72 bg-white rounded-2xl shadow-2xl border-2 border-indigo-500 p-3.5 popover-enter">
+        <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+                <span id="pop-sku" class="text-[10px] font-mono font-extrabold text-indigo-600 uppercase">RB102001</span>
+                <h4 id="pop-col-label" class="text-xs font-extrabold text-slate-900 leading-tight">SANDING</h4>
+                <p id="pop-col-desc" class="text-[11px] text-slate-500 leading-snug mt-1">Barang mentah di tahap amplas internal sebelum pre-finishing.</p>
+            </div>
+            <button onclick="closeInlinePopover()" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer shrink-0"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        </div>
+
+        <div class="flex w-full min-w-0 items-center gap-2 mb-2.5">
+            <button type="button" onclick="adjustPopoverVal(-1)" class="shrink-0 grow-0 basis-9 w-9 h-9 p-0 inline-flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 cursor-pointer">−</button>
+            <input type="number" id="pop-input" min="0" onkeydown="handlePopoverKeydown(event)" class="flex-1 basis-0 min-w-0 w-auto h-9 text-center font-mono text-lg font-extrabold text-slate-950 bg-slate-50 border-2 border-slate-200 focus:border-indigo-500 focus:bg-white rounded-xl outline-none">
+            <button type="button" onclick="adjustPopoverVal(1)" class="shrink-0 grow-0 basis-9 w-9 h-9 p-0 inline-flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 cursor-pointer">+</button>
+        </div>
+
+        <div class="grid grid-cols-6 gap-1 mb-3">
+            <button type="button" onclick="adjustPopoverVal(-10)" class="py-1 rounded-lg text-[10px] font-mono font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">-10</button>
+            <button type="button" onclick="adjustPopoverVal(-1)" class="py-1 rounded-lg text-[10px] font-mono font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">-1</button>
+            <button type="button" onclick="adjustPopoverVal(1)" class="py-1 rounded-lg text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer">+1</button>
+            <button type="button" onclick="adjustPopoverVal(5)" class="py-1 rounded-lg text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer">+5</button>
+            <button type="button" onclick="adjustPopoverVal(10)" class="py-1 rounded-lg text-[10px] font-mono font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer">+10</button>
+            <button type="button" onclick="adjustPopoverVal(50)" class="py-1 rounded-lg text-[10px] font-mono font-bold bg-violet-50 text-violet-700 hover:bg-violet-100 cursor-pointer">+50</button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] text-slate-400">Enter: Simpan &middot; Tab: Lanjut</span>
+            <button type="button" onclick="saveInlinePopover(false)" class="px-3 py-1.5 rounded-xl text-xs font-extrabold text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer">Simpan</button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- PANEL EDIT 1 PRODUK (SEMUA KOLOM TERPISAH) -->
+    <!-- ========================================== -->
+    <div id="product-panel-backdrop" onclick="closeProductPanel()" class="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] z-40 hidden"></div>
+
+    <aside id="product-panel" class="fixed top-0 right-0 z-50 w-full max-w-2xl bg-white shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden transform translate-x-full transition-transform duration-300 ease-out">
+        <!-- Panel Header -->
+        <div class="px-6 py-4 bg-slate-950 text-white flex items-center justify-between shrink-0">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span id="panel-sku-badge" class="px-2 py-0.5 rounded-md bg-indigo-500 text-[11px] font-mono font-bold"></span>
+                    <span class="text-[11px] text-slate-400 font-medium">Isi angka per vendor, lalu simpan sekali</span>
+                </div>
+                <h3 id="panel-prod-name" class="text-lg font-extrabold tracking-tight mt-1"></h3>
+            </div>
+            <button onclick="closeProductPanel()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Panel Body: tab + editor saldo per vendor (V. PRE / V. FIN / REJECT) -->
+        <div class="flex-1 min-h-0 p-5 bg-slate-50/50 flex flex-col gap-2.5" id="panel-cards-container">
+            <!-- Populated by JS -->
+        </div>
+
+        <!-- Panel Footer: PIC, Catatan Update & Save Action -->
+        <div class="px-6 py-4 bg-white border-t border-slate-200 space-y-3 shrink-0">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                    <label for="panel-pic-input" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">PIC Update</label>
+                    <input type="text" id="panel-pic-input" placeholder="Nama PIC..." class="w-full px-3 py-2 text-xs font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 outline-none">
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="panel-note-input" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Keterangan / Catatan Update <span class="font-normal text-slate-400">(Opsional)</span></label>
+                    <input type="text" id="panel-note-input" placeholder="Contoh: Stok opname pagi, kiriman vendor selesai, dll..." class="w-full px-3 py-2 text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 outline-none">
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-3 pt-1">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="text-xs text-slate-500 whitespace-nowrap">
+                        Total Aset Baru: <strong id="panel-live-total" class="font-mono text-base text-slate-950 ml-1">0</strong> PCS
+                    </div>
+                    <span id="panel-dirty-indicator" class=""></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeProductPanel()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">Batal</button>
+                    <button type="button" onclick="saveProductPanel()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-extrabold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md cursor-pointer">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span>Simpan Perubahan</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ========================================== -->
+    <!-- MODAL: REGISTRASI SKU BARU                 -->
+    <!-- ========================================== -->
+    <div class="dialog-backdrop fixed inset-0 z-50 items-center justify-center bg-slate-950/50 backdrop-blur-[2px] p-4" id="modalProduct">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-600">NEW ENTRY</span>
+                    <h3 class="text-sm font-extrabold text-slate-900">Registrasi Raw Body Baru</h3>
+                </div>
+                <button class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer" onclick="closeModal('modalProduct')"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form id="formProduct" onsubmit="submitProduct(event)">
+                <div class="p-5 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Kode Raw Body *</label>
+                            <input type="text" id="prodKodeRB" class="w-full px-3.5 py-2 text-xs font-mono font-bold uppercase bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" placeholder="RB102099" required autocomplete="off">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Kategori</label>
+                            <input type="text" id="prodKategori" class="w-full px-3.5 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" placeholder="Sutil / Piring / Talenan">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Nama Produk Lengkap *</label>
+                        <input type="text" id="prodNama" class="w-full px-3.5 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" placeholder="Sutil Kayu Jati Oval 35cm" required>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Buyer Utama</label>
+                            <input type="text" id="prodBuyer" class="w-full px-3.5 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" placeholder="MR DIY / Pendopo">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Saldo Awal (Sanding)</label>
+                            <input type="number" id="prodStokSanding" class="w-full px-3.5 py-2 text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" value="0" min="0">
+                        </div>
+                    </div>
+                </div>
+                <div class="px-5 py-3.5 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50/60">
+                    <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer" onclick="closeModal('modalProduct')">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-slate-950 hover:bg-slate-800 cursor-pointer">Simpan ke Master</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: REGISTRASI VENDOR BARU              -->
+    <!-- ========================================== -->
+    <div class="dialog-backdrop fixed inset-0 z-50 items-center justify-center bg-slate-950/50 backdrop-blur-[2px] p-4" id="modalVendor">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-600">NEW PARTNER</span>
+                    <h3 class="text-sm font-extrabold text-slate-900">Registrasi Vendor Baru</h3>
+                </div>
+                <button class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer" onclick="closeModal('modalVendor')"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form id="formVendor" onsubmit="submitVendor(event)">
+                <div class="p-5 space-y-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Kategori Subkon *</label>
+                        <select id="vendTipe" class="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:border-indigo-500 outline-none" required onchange="autoSuggestVendorCode()">
+                            <option value="Pre-Finishing">Pre-Finishing (Ukir / Bubut / Amplas)</option>
+                            <option value="Finishing">Finishing (Spray / Foodgrade / Pernis)</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Kode Vendor *</label>
+                            <input type="text" id="vendKode" class="w-full px-3 py-2 text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" placeholder="VPRE15" required autocomplete="off">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Nama Bengkel / Vendor *</label>
+                            <input type="text" id="vendNama" class="w-full px-3 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" placeholder="Bengkel Kayu Mas Slamet" required>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Nama PIC</label>
+                            <input type="text" id="vendPIC" class="w-full px-3 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" placeholder="Pak Slamet">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">WhatsApp / HP</label>
+                            <div class="flex items-center rounded-xl border border-slate-200 bg-slate-50 overflow-hidden focus-within:border-indigo-500">
+                                <span class="px-2.5 py-2 text-xs font-mono font-bold text-slate-500 bg-slate-100 border-r border-slate-200">+62</span>
+                                <input type="tel" id="vendNoHp" class="flex-1 px-2.5 py-2 text-xs font-mono font-bold bg-transparent outline-none" placeholder="81234567890" inputmode="numeric" autocomplete="tel">
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Alamat Workshop</label>
+                        <input type="text" id="vendAlamat" class="w-full px-3 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" placeholder="Desa Gemolong, Sragen">
+                    </div>
+                </div>
+                <div class="px-5 py-3.5 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50/60">
+                    <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer" onclick="closeModal('modalVendor')">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-slate-950 hover:bg-slate-800 cursor-pointer">Daftarkan Vendor</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: PENGATURAN GOOGLE SHEETS & KONEKSI  -->
+    <!-- ========================================== -->
+    <div class="dialog-backdrop fixed inset-0 z-50 items-center justify-center bg-slate-950/50 backdrop-blur-[2px] p-4" id="modalSettings">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-600">SYSTEM CONFIGURATION</span>
+                    <h3 class="text-sm font-extrabold text-slate-900">Integrasi Google Sheets</h3>
+                </div>
+                <button class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer" onclick="closeModal('modalSettings')"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+
+            <div class="p-5 space-y-4 overflow-y-auto custom-scrollbar">
+                <form onsubmit="saveGroupSettings(event)" class="space-y-3">
+                    <label class="block text-xs font-bold text-slate-700" for="settingAllowedGroups">Whitelist ID Grup WhatsApp</label>
+                    <input type="text" id="settingAllowedGroups" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl" placeholder="120363xxx@g.us, 120364xxx@g.us" autocomplete="off" disabled>
+                    <p class="text-xs text-slate-600">Pisahkan ID grup dengan koma. Kosongkan untuk mengizinkan semua grup atau chat pribadi.</p>
+                    <p id="groupStatus" role="status" aria-live="polite" class="text-sm text-slate-700"></p>
+                    <div class="flex flex-wrap justify-end gap-2">
+                        <button type="button" id="btnTestConfig" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 border border-slate-200 disabled:opacity-50" onclick="testGasConnection()">Uji koneksi</button>
+                        <button type="submit" id="btnSaveGroups" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 disabled:opacity-50" disabled>Simpan grup</button>
+                    </div>
+                </form>
+                <p class="text-sm text-slate-600">Mengganti spreadsheet mengubah target semua layanan setelah validasi. Data tidak direset.</p>
+                <form id="formSettings" onsubmit="saveSettings(event)" class="space-y-3">
+                    <label class="block text-xs font-bold text-slate-700" for="settingSheetId">ID atau URL Google Sheets</label>
+                    <input type="text" id="settingSheetId" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl" required autocomplete="off">
+                    <p id="sheetStatus" role="status" aria-live="polite" class="text-sm text-slate-700"></p>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600" onclick="closeModal('modalSettings')">Batal</button>
+                        <button type="submit" id="btnSaveConfig" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 disabled:opacity-50">Simpan spreadsheet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: PANDUAN #HELP                       -->
+    <!-- ========================================== -->
+    <div class="dialog-backdrop fixed inset-0 z-50 items-center justify-center bg-slate-950/50 backdrop-blur-[2px] p-4" id="modalHelp">
+        <div class="bg-white rounded-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]" role="dialog" aria-modal="true" aria-labelledby="modalHelpTitle" style="max-width: min(860px, calc(100vw - 32px));">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-600">WHATSAPP COMMAND</span>
+                    <h3 class="text-sm font-extrabold text-slate-900" id="modalHelpTitle">Isi Perintah #HELP</h3>
+                </div>
+                <button type="button" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer" onclick="closeHelpGuide()" aria-label="Tutup panduan"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto custom-scrollbar">
+                <pre id="helpGuideText" class="text-[11.5px] font-mono leading-relaxed text-slate-700 whitespace-pre-wrap" style="overflow-wrap: anywhere;"></pre>
+            </div>
+            <div class="px-5 py-3.5 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50/60">
+                <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer" onclick="closeHelpGuide()">Tutup</button>
+                <button type="button" class="px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer" onclick="copyFullGuide()">Salin Panduan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: CONFIRM DIALOG                      -->
+    <!-- ========================================== -->
+    <div class="dialog-backdrop fixed inset-0 z-50 items-center justify-center bg-slate-950/50 backdrop-blur-[2px] p-4" id="modalConfirm">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-rose-500" id="confirmTag">ACTION REQUIRED</span>
+                    <h3 class="text-base font-extrabold text-slate-900" id="confirmTitle">Konfirmasi</h3>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                </div>
+            </div>
+            <p id="confirmMessage" class="text-xs text-slate-600 leading-relaxed"></p>
+            <div class="flex items-center gap-2 pt-1">
+                <button type="button" class="flex-1 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer" id="confirmCancelBtn">Batal</button>
+                <button type="button" class="flex-1 py-2.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 cursor-pointer" id="confirmOkBtn">Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div id="toastStack" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <script src="/admin/app.js"></script>
+</body>
+</html>

@@ -11,10 +11,10 @@
 import { NextResponse } from "next/server";
 import { SHEETS, opsiField } from "@/config/sheets";
 import {
-  bacaProduk,
-  bacaProdukSesuaiMode,
+  bacaMaster,
   bacaStokPackingDashboard,
   hitungStokSiapPacking,
+  denganGenerasi,
 } from "@/lib/google";
 import { gasAktif } from "@/lib/gas";
 import { sudahLogin } from "@/lib/auth";
@@ -23,9 +23,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  if (!sudahLogin()) {
+  if (!(await sudahLogin())) {
     return NextResponse.json(
-      { ok: false, pesan: "Sesi berakhir. Masukkan PIN kembali." },
+      { ok: false, pesan: "Sesi berakhir. Masukkan sandi kembali." },
       { status: 401 }
     );
   }
@@ -51,26 +51,26 @@ export async function GET(req: Request) {
 
   try {
     if (gasAktif()) {
-      const daftar = await bacaProdukSesuaiMode();
-      const sku = daftar.find((p) => p.nama === produk)?.sku ?? "";
-      if (!sku) {
-        return NextResponse.json({
-          ok: true,
-          jumlah: 0,
-          adaBarisTanpaWarna: false,
-        });
-      }
-      const stok = await bacaStokPackingDashboard(sku, warna);
+      const { data, targetGeneration } = await denganGenerasi(async () => {
+        const master = await bacaMaster(false);
+        const sku = Object.prototype.hasOwnProperty.call(master.produkSku, produk) ? master.produkSku[produk] : "";
+        if (!sku || !master.produk.includes(produk)) throw new Error("Produk tidak dikenal.");
+        return bacaStokPackingDashboard(sku, warna);
+      });
       return NextResponse.json({
         ok: true,
-        jumlah: stok.jumlah,
+        jumlah: data.jumlah,
         adaBarisTanpaWarna: false,
+        targetGeneration,
       });
     }
 
-    const daftar = await bacaProduk();
-    const sku = daftar.find((p) => p.nama === produk)?.sku ?? "";
-    const stok = await hitungStokSiapPacking(produk, warna, sku);
+    const master = await bacaMaster(false);
+    const sku = Object.prototype.hasOwnProperty.call(master.produkSku, produk) ? master.produkSku[produk] : "";
+    if (!sku || !master.produk.includes(produk)) {
+      return NextResponse.json({ ok: false, pesan: "Produk tidak dikenal." }, { status: 400 });
+    }
+    const stok = await hitungStokSiapPacking(master.produkNama?.[produk] ?? produk, warna, sku);
     return NextResponse.json({ ok: true, ...stok });
   } catch {
     // Stok hanya bantuan UI; kegagalan di sini tidak boleh memblokir form.

@@ -214,12 +214,9 @@ describe("helper GAS", () => {
 });
 
 describe("panggilGas", () => {
-  const asli = process.env.GAS_WEBHOOK_URL;
-
   afterEach(() => {
     vi.unstubAllGlobals();
-    if (asli === undefined) delete process.env.GAS_WEBHOOK_URL;
-    else process.env.GAS_WEBHOOK_URL = asli;
+    vi.unstubAllEnvs();
   });
 
   function mockFetch(body: unknown, status = 200) {
@@ -232,11 +229,15 @@ describe("panggilGas", () => {
       }
     );
     vi.stubGlobal("fetch", fn);
-    process.env.GAS_WEBHOOK_URL = "https://script.google.com/macros/s/x/exec";
+    vi.stubEnv("CHATOPS_RELAY_URL", "");
+    vi.stubEnv("CHATOPS_BASE_URL", "");
+    vi.stubEnv("GAS_AUTH_KEY_ID", "form");
+    vi.stubEnv("GAS_AUTH_TOKEN", "gas-secret-012345678901234567890123");
+    vi.stubEnv("GAS_WEBHOOK_URL", "https://script.google.com/macros/s/x/exec");
     return fn;
   }
 
-  it("mengirim {action,data} sebagai text/plain dan mengembalikan hasil", async () => {
+  it("mengirim {auth,action,data} sebagai text/plain dan mengembalikan hasil", async () => {
     const fn = mockFetch({
       status: "success",
       code: "OK",
@@ -256,6 +257,7 @@ describe("panggilGas", () => {
       "Content-Type": "text/plain;charset=utf-8",
     });
     expect(JSON.parse(String(init.body))).toEqual({
+      auth: { keyId: "form", token: "gas-secret-012345678901234567890123" },
       action: "LOG_INTERNAL",
       data: { qty: 5 },
     });
@@ -286,6 +288,50 @@ describe("panggilGas", () => {
     });
   });
 
+  it.each(["GAS_AUTH_KEY_ID", "GAS_AUTH_TOKEN"])(
+    "menolak %s yang kosong sebelum menyentuh jaringan",
+    async (key) => {
+      const fn = mockFetch({ status: "success" });
+      vi.stubEnv(key, " ");
+      await expect(panggilGas("LOG_INTERNAL", {})).rejects.toBeInstanceOf(GasConfigError);
+      expect(fn).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    ["GAS_AUTH_KEY_ID", "wrong"],
+    ["GAS_AUTH_TOKEN", "short"],
+  ])("menolak %s tidak valid sebelum menyentuh jaringan", async (key, value) => {
+    const fn = mockFetch({ status: "success" });
+    vi.stubEnv(key, value);
+    await expect(panggilGas("LOG_INTERNAL", {})).rejects.toBeInstanceOf(GasConfigError);
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("tidak membocorkan respons bukan JSON atau error jaringan", async () => {
+    const fn = mockFetch("gas-secret-012345678901234567890123 https://example.test/private");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const invalid = await panggilGas("LOG_INTERNAL", {}).catch((err) => err);
+      expect(invalid.message).not.toContain("gas-secret");
+      expect(invalid.message).not.toContain("https://example.test/private");
+      fn.mockRejectedValueOnce(new Error("gas-secret-012345678901234567890123 https://example.test/private"));
+      const network = await panggilGas("LOG_INTERNAL", {}).catch((err) => err);
+      expect(network.message).not.toContain("gas-secret");
+      expect(network.message).not.toContain("https://example.test/private");
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("tidak membocorkan token atau URL dalam pesan error JSON", async () => {
+    mockFetch({ status: "error", code: "GAS_ERROR", message: "gas-secret-012345678901234567890123 https://example.test/private" });
+    const error = await panggilGas("LOG_INTERNAL", {}).catch((err) => err);
+    expect(error.message).not.toContain("gas-secret");
+    expect(error.message).not.toContain("https://example.test/private");
+  });
+
   it("kirimLaporanGas menolak Mundur tanpa memanggil jaringan", async () => {
     const fn = mockFetch({ status: "success" });
     await expect(
@@ -311,6 +357,7 @@ describe("panggilGas lewat relay smart-chatops", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     pulih("CHATOPS_RELAY_URL", asliRelay);
     pulih("CHATOPS_TOKEN", asliToken);
     pulih("GAS_WEBHOOK_URL", asliGas);
@@ -348,6 +395,8 @@ describe("panggilGas lewat relay smart-chatops", () => {
     });
     process.env.CHATOPS_RELAY_URL = "http://127.0.0.1:3000/api/kwas/relay";
     process.env.CHATOPS_TOKEN = "rahasia";
+    vi.stubEnv("GAS_AUTH_KEY_ID", "form-key");
+    vi.stubEnv("GAS_AUTH_TOKEN", "gas-secret");
     process.env.GAS_WEBHOOK_URL = "https://script.google.com/macros/s/x/exec";
 
     const hasil = await panggilGas("LOG_INTERNAL", { qty: 5 });

@@ -24,9 +24,7 @@ import {
   bacaMaster,
   bacaRiwayat,
   bacaRiwayatDashboard,
-  bacaStokPackingDashboard,
   cariIdempotency,
-  cariNoTransaksiGas,
   formatId,
   hitungStokSiapPacking,
   nomorIdBerikutnya,
@@ -42,7 +40,6 @@ import {
   GasError,
   kirimLaporanGas,
   noTransaksiGas,
-  relayAktif,
   worksheetGas,
 } from "@/lib/gas";
 import { sudahLogin } from "@/lib/auth";
@@ -71,7 +68,7 @@ function gagal(
  * ========================================================================== */
 
 export async function GET(req: Request) {
-  if (!sudahLogin()) return gagal("Sesi berakhir. Masukkan PIN kembali.", 401);
+  if (!(await sudahLogin())) return gagal("Sesi berakhir. Masukkan sandi kembali.", 401);
 
   const url = new URL(req.url);
   const parsed = skemaQueryRiwayat.safeParse({
@@ -105,7 +102,16 @@ export async function GET(req: Request) {
  * ========================================================================== */
 
 export async function POST(req: Request) {
-  if (!sudahLogin()) return gagal("Sesi berakhir. Masukkan PIN kembali.", 401);
+  if (!(await sudahLogin())) return gagal("Sesi berakhir. Masukkan sandi kembali.", 401);
+
+  const modeGas = gasAktif();
+  if (process.env.NODE_ENV === "production" && !modeGas) {
+    return gagal(
+      "Penulisan langsung ke Sheets dinonaktifkan di produksi. Konfigurasikan relay atau GAS.",
+      403,
+      { jenis: "konfigurasi", kode: "MODE_LAMA_DINONAKTIFKAN" }
+    );
+  }
 
   let body: unknown;
   try {
@@ -122,6 +128,10 @@ export async function POST(req: Request) {
   }
 
   const { sheet, data, idempotencyKey } = bodyParsed.data;
+  const expectedTargetGeneration = bodyParsed.data.expectedTargetGeneration;
+  if (modeGas && !expectedTargetGeneration) {
+    return gagal("Generasi spreadsheet tidak diketahui. Muat ulang halaman.", 409, { kode: "TARGET_CHANGED" });
+  }
   const def = getSheetDef(sheet);
   if (!def) return gagal(`Sheet "${sheet}" tidak dikenal.`, 400);
 
@@ -134,8 +144,8 @@ export async function POST(req: Request) {
   // Serialisasi per sheet: dua request yang masuk hampir bersamaan tidak
   // boleh sama-sama lolos pemeriksaan idempotency lalu menulis dua baris.
   return denganKunci(def.key, () =>
-    gasAktif()
-      ? prosesSimpanGas(def, data, pic, idempotencyKey)
+    modeGas
+      ? prosesSimpanGas(def, data, pic, idempotencyKey, expectedTargetGeneration!)
       : prosesSimpan(def, data, pic, idempotencyKey)
   );
 }
@@ -154,35 +164,14 @@ function denganKunci<T>(kunci: string, fn: () => Promise<T>): Promise<T> {
   return hasil;
 }
 
-/** Validasi laporan dengan master & (untuk #JUAL) stok yang sesuai mode. */
+/** Validasi isian dan master; GAS memeriksa stok secara atomik. */
 async function validasi(
   def: SheetDef,
   data: Record<string, unknown>,
   pic: string
 ) {
-  const master = await bacaMaster();
+  const master = await bacaMaster(def.fields.some((field) => Boolean(field.sumberOpsi)));
   const dataDenganPic: Record<string, unknown> = { ...data, pic };
-  const namaProduk = String(dataDenganPic.produk ?? "");
-  const sku = master.produkSku[namaProduk] ?? "";
-
-  let stok;
-  if (def.cekStokSiapPacking) {
-    const warna = String(dataDenganPic.warna ?? "");
-    if (namaProduk && warna) {
-      if (gasAktif()) {
-        // Dashboard menyimpan stok jual di kolom Packing (bukan SiapPacking).
-        const dashboard = await bacaStokPackingDashboard(sku, warna);
-        if (dashboard.ditemukan) {
-          stok = {
-            jumlah: dashboard.jumlah,
-            adaBarisTanpaWarna: false,
-          };
-        }
-      } else {
-        stok = await hitungStokSiapPacking(namaProduk, warna, sku);
-      }
-    }
-  }
 
   const hasil = validasiLaporan(def, dataDenganPic, {
     master: {
@@ -190,7 +179,6 @@ async function validasi(
       pre: master.vendorPre,
       fin: master.vendorFin,
     },
-    stok,
   });
 
   return { master, hasil };
@@ -204,7 +192,8 @@ async function prosesSimpanGas(
   def: SheetDef,
   data: Record<string, unknown>,
   pic: string,
-  idempotencyKey: string
+  idempotencyKey: string,
+  expectedTargetGeneration: string
 ) {
   try {
     // Tolak lebih awal fitur yang tidak punya padanan di dashboard.
@@ -216,29 +205,23 @@ async function prosesSimpanGas(
       });
     }
 
-    // Nomor transaksi deterministik = kunci idempotency. Diperiksa sebelum
-    // membaca master agar retry tidak membebani Sheets. Pada mode relay,
-    // pemeriksaan dilakukan GAS di dalam LockService (response DUPLICATE),
-    // sehingga kwas-input tidak perlu akses Sheets langsung.
+    // GAS memeriksa ID dan isi transaksi dalam lock; pengecekan log di luar
+    // GAS tidak dapat membedakan retry yang identik dari payload yang berubah.
     const noTransaksi = noTransaksiGas(def, idempotencyKey);
-    if (!relayAktif() && (await cariNoTransaksiGas(def, noTransaksi))) {
-      return NextResponse.json({
-        ok: true,
-        duplikat: true,
-        id: noTransaksi,
-        pesan: "Laporan ini sudah tersimpan sebelumnya.",
-      });
-    }
 
     const { master, hasil } = await validasi(def, data, pic);
+    if (master.targetGeneration !== expectedTargetGeneration) {
+      return gagal("Target spreadsheet berubah. Muat ulang halaman sebelum melanjutkan.", 409, { kode: "TARGET_CHANGED" });
+    }
     if (!hasil.ok) {
       return gagal("Ada isian yang belum benar.", 422, {
         errors: hasil.errors,
       });
     }
 
-    const namaProduk = String(hasil.data.produk ?? "");
-    const sku = master.produkSku[namaProduk] ?? "";
+    const pilihanProduk = String(hasil.data.produk ?? "");
+    const namaProduk = master.produkNama?.[pilihanProduk] ?? pilihanProduk;
+    const sku = Object.prototype.hasOwnProperty.call(master.produkSku, pilihanProduk) ? master.produkSku[pilihanProduk] : "";
     if (!sku) {
       return gagal(
         `Produk "${namaProduk}" tidak punya Kode Raw Body di dashboard, sehingga tidak bisa dicatat. Periksa sheet DASHBOARD_STOK.`,
@@ -257,6 +240,7 @@ async function prosesSimpanGas(
       sku,
       namaProduk,
       pic,
+      expectedTargetGeneration,
     });
 
     const ringkasan: Record<string, string> = {};
@@ -322,11 +306,11 @@ async function prosesSimpan(
     // --- Stok SiapPacking untuk #JUAL (server tetap menegakkan) -----------
     let stok;
     if (def.cekStokSiapPacking) {
-      const namaProduk = String(dataDenganPic.produk ?? "");
+      const pilihanProduk = String(dataDenganPic.produk ?? "");
       const warna = String(dataDenganPic.warna ?? "");
-      const sku = master.produkSku[namaProduk] ?? "";
-      if (namaProduk && warna) {
-        stok = await hitungStokSiapPacking(namaProduk, warna, sku);
+      const sku = Object.prototype.hasOwnProperty.call(master.produkSku, pilihanProduk) ? master.produkSku[pilihanProduk] : "";
+      if (sku && master.produk.includes(pilihanProduk) && warna) {
+        stok = await hitungStokSiapPacking(master.produkNama?.[pilihanProduk] ?? pilihanProduk, warna, sku);
       }
     }
 
@@ -346,8 +330,9 @@ async function prosesSimpan(
     }
 
     // --- Susun & simpan baris --------------------------------------------
-    const namaProduk = String(hasil.data.produk ?? "");
-    const sku = master.produkSku[namaProduk] ?? "";
+    const pilihanProduk = String(hasil.data.produk ?? "");
+    const namaProduk = master.produkNama?.[pilihanProduk] ?? pilihanProduk;
+    const sku = Object.prototype.hasOwnProperty.call(master.produkSku, pilihanProduk) ? master.produkSku[pilihanProduk] : "";
     if (!sku) {
       return gagal(
         `Produk "${namaProduk}" tidak punya Kode Raw Body di DB_Master, sehingga tidak bisa dicatat. Periksa sheet DB_Master.`,

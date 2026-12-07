@@ -31,12 +31,11 @@ export default function PinGate({ onSukses }: { onSukses?: () => void }) {
       });
       const json = (await res.json()) as { ok?: boolean; pesan?: string };
       if (!res.ok || !json.ok) {
-        setSalah(json.pesan ?? "PIN salah. Coba lagi.");
+        setSalah(json.pesan ?? "Sandi salah. Coba lagi.");
         return;
       }
-      // Form laporan dikirim server; refresh membuat gerbang terbuka seketika.
-      onSukses?.();
-      router.refresh();
+      if (onSukses) onSukses();
+      else router.refresh();
     } catch {
       setSalah("Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.");
     } finally {
@@ -66,25 +65,19 @@ export default function PinGate({ onSukses }: { onSukses?: () => void }) {
             />
           </div>
 
-          <span className="pin-ikon" aria-hidden>
-            <IkonKunci />
-          </span>
-
-          <h1 id="judul-pin" className="pin-judul">
-            Masuk ke <span>KWaS COMMAND</span>
-          </h1>
-          <p className="pin-teks">
-            Masukkan PIN bersama yang diberikan admin pabrik untuk mulai
-            mencatat laporan produksi.
+          <h2 id="judul-pin" className="text-[18px] font-extrabold tracking-tight">
+            Masuk ke <span className="text-[var(--cl)]">KWaS COMMAND</span>
+          </h2>
+          <p className="mt-1 text-[13px] leading-relaxed" style={{ color: "var(--mu)" }}>
+            Masukkan sandi bersama yang diberikan admin pabrik.
           </p>
 
           <label className="label mt-5" htmlFor="pin">
-            PIN
+            Sandi bersama
           </label>
           <input
             id="pin"
             type="password"
-            inputMode="numeric"
             autoComplete="current-password"
             className={`kontrol mono text-center text-[length:var(--fs-input)] tracking-widest ${salah ? "kontrol-salah" : ""}`}
             value={pin}

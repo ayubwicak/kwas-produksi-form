@@ -86,6 +86,12 @@ const QTY_MAKS = 1_000_000;
 const kosong = (v: unknown) =>
   v === undefined || v === null || String(v).trim() === "";
 
+/** Parse jumlah dengan aturan pemisah ribuan yang sama di form dan server. */
+export function parseJumlah(value: string): number {
+  const text = value.trim();
+  return Number(/^\d{1,3}([.,]\d{3})+$/.test(text) ? text.replace(/[.,]/g, "") : text);
+}
+
 function skemaField(
   field: FieldDef,
   master: MasterUntukValidasi
@@ -94,7 +100,7 @@ function skemaField(
 
   /**
    * Ubah "" / null / undefined menjadi undefined lebih dulu, supaya:
-   *  - field wajib  → memicu `required_error` ("... wajib diisi")
+   *  - field wajib  → memicu pesan wajib
    *  - field opsional (termasuk yang `wajibBila`) → lolos skema dasar,
    *    lalu ditegakkan di superRefine dengan pesan yang spesifik.
    */
@@ -105,8 +111,7 @@ function skemaField(
     case "produk": {
       const dasar = z
         .string({
-          required_error: PESAN.wajib(field.label),
-          invalid_type_error: PESAN.produkTidakDikenal,
+          error: (issue) => issue.input === undefined ? PESAN.wajib(field.label) : PESAN.produkTidakDikenal,
         })
         .trim()
         .refine((v) => master.produk.includes(v), PESAN.produkTidakDikenal);
@@ -117,8 +122,7 @@ function skemaField(
       // Keanggotaan opsi dinamis (vendor, tahap) diperiksa di superRefine.
       const dasar = z
         .string({
-          required_error: PESAN.wajib(field.label),
-          invalid_type_error: field.pesanTidakValid ?? PESAN.pilihanTidakValid(field.label),
+          error: (issue) => issue.input === undefined ? PESAN.wajib(field.label) : field.pesanTidakValid ?? PESAN.pilihanTidakValid(field.label),
         })
         .trim();
 
@@ -130,20 +134,13 @@ function skemaField(
         (v) => {
           if (kosong(v)) return undefined;
           if (typeof v === "string") {
-            const t = v.trim();
-            // Hanya pola pemisah ribuan yang dirapikan ("1.000" / "1,000").
-            // "1.5" tetap desimal agar tidak lolos sebagai 15.
-            if (/^\d{1,3}([.,]\d{3})+$/.test(t)) {
-              return Number(t.replace(/[.,]/g, ""));
-            }
-            return Number(t);
+            return parseJumlah(v);
           }
           return v;
         },
         z
           .number({
-            required_error: PESAN.wajib(field.label),
-            invalid_type_error: PESAN.angka(field.label),
+            error: (issue) => issue.input === undefined ? PESAN.wajib(field.label) : PESAN.angka(field.label),
           })
           .int(PESAN.angka(field.label))
           .positive(PESAN.angka(field.label))
@@ -154,8 +151,7 @@ function skemaField(
     case "teks": {
       const s = z
         .string({
-          required_error: PESAN.wajib(field.label),
-          invalid_type_error: PESAN.wajib(field.label),
+          error: PESAN.wajib(field.label),
         })
         .trim();
       return preprocessKosong(wajib ? s.min(1, PESAN.wajib(field.label)) : s.optional());
@@ -454,7 +450,8 @@ export function validasiLaporan(
 export const skemaBodyLaporan = z
   .object({
     sheet: z.string().min(1, "Sheet wajib dipilih."),
-    data: z.record(z.unknown()),
+    data: z.record(z.string(), z.unknown()),
+    expectedTargetGeneration: z.string().min(1).optional(),
     pic: z
       .string()
       .trim()
@@ -486,5 +483,5 @@ export const skemaQueryRiwayat = z.object({
 
 /** Body POST /api/auth (gerbang PIN). */
 export const skemaPin = z.object({
-  pin: z.string().min(1, "PIN wajib diisi."),
+  pin: z.string().min(1, "Sandi wajib diisi."),
 });
