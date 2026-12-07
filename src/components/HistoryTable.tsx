@@ -56,9 +56,19 @@ export default function HistoryTable({ def, items, memuat, error, onMuatUlang }:
       ) : memuat && items.length === 0 ? (
         <KerangkaTabel />
       ) : items.length === 0 ? (
-        <p className="riwayat-kosong pt-1 text-[13px]" style={{ color: "var(--pk)" }}>
-          Belum ada laporan. Isi form lalu simpan.
-        </p>
+        <div className="riwayat-kosong">
+          <div className="riwayat-kosong-kotak">
+            <span className="riwayat-kosong-ikon" aria-hidden>
+              <IkonRiwayat />
+            </span>
+            <div>
+              <p className="riwayat-kosong-judul">Belum ada laporan</p>
+              <p className="riwayat-kosong-teks">
+                Isi formulir di atas, lalu tekan <b>Simpan laporan</b>.
+              </p>
+            </div>
+          </div>
+        </div>
       ) : (
         <>
           {/* Desktop: tabel. Ponsel: daftar kartu ringkas (lihat di bawah). */}
@@ -154,6 +164,26 @@ function KerangkaTabel() {
         />
       ))}
     </div>
+  );
+}
+
+function IkonRiwayat() {
+  return (
+    <svg
+      width={22}
+      height={22}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
   );
 }
 

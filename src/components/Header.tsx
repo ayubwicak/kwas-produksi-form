@@ -47,6 +47,13 @@ export default function Header({
               style={{ objectFit: "contain", objectPosition: "left center" }}
             />
           </div>
+
+          {/* Nama aplikasi tampil di desktop agar topbar tidak kosong;
+              di ponsel disembunyikan supaya chip status tetap lega. */}
+          <div className="brand-teks" aria-hidden>
+            <span className="brand-nama">KWaS COMMAND</span>
+            <span className="brand-sub">Input laporan produksi</span>
+          </div>
         </div>
 
         <div className="topbar-kanan">

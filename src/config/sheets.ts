@@ -677,6 +677,13 @@ const JUAL: SheetDef = {
       lebar: 2,
     },
     {
+      key: "invoice",
+      label: "Invoice",
+      type: "teks",
+      kolom: "Invoice",
+      placeholder: "Opsional",
+    },
+    {
       key: "warna",
       label: "Warna",
       type: "pilihan",
@@ -684,13 +691,6 @@ const JUAL: SheetDef = {
       opsi: WARNA,
       kolom: "Warna",
       lebar: 2,
-    },
-    {
-      key: "invoice",
-      label: "Invoice",
-      type: "teks",
-      kolom: "Invoice",
-      placeholder: "Opsional",
     },
     { ...CATATAN, kolom: "Keterangan" },
   ],
