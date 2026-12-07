@@ -22,7 +22,7 @@ export default function HistoryTable({ def, items, memuat, error, onMuatUlang }:
       <header className="riwayat-kepala">
         <h2 className="riwayat-judul">
           Riwayat
-          <span className="font-semibold" style={{ color: "var(--pk)" }}>
+          <span style={{ color: "var(--pk)" }}>
             · {def.judul}
           </span>
         </h2>
@@ -56,9 +56,19 @@ export default function HistoryTable({ def, items, memuat, error, onMuatUlang }:
       ) : memuat && items.length === 0 ? (
         <KerangkaTabel />
       ) : items.length === 0 ? (
-        <p className="riwayat-kosong pt-1 text-[13px]" style={{ color: "var(--pk)" }}>
-          Belum ada laporan. Isi form lalu simpan.
-        </p>
+        <div className="riwayat-kosong">
+          <div className="riwayat-kosong-kotak">
+            <span className="riwayat-kosong-ikon" aria-hidden>
+              <IkonRiwayat />
+            </span>
+            <div>
+              <p className="riwayat-kosong-judul">Belum ada laporan</p>
+              <p className="riwayat-kosong-teks">
+                Isi formulir di atas, lalu tekan <b>Simpan laporan</b>.
+              </p>
+            </div>
+          </div>
+        </div>
       ) : (
         <>
           {/* Desktop: tabel. Ponsel: daftar kartu ringkas (lihat di bawah). */}
@@ -99,10 +109,16 @@ export default function HistoryTable({ def, items, memuat, error, onMuatUlang }:
             {items.map((it, i) => (
               <li key={`m-${it.id}-${i}`} className="riwayat-item">
                 <div className="riwayat-atas">
-                  <span className="mono text-[12px]" style={{ color: "var(--pk)" }}>
+                  <span
+                    className="mono text-[length:var(--fs-bantuan)]"
+                    style={{ color: "var(--pk)" }}
+                  >
                     {it.waktu || "—"}
                   </span>
-                  <span className="mono text-[11.5px]" style={{ color: "var(--cl)" }}>
+                  <span
+                    className="mono text-[length:var(--fs-mono)]"
+                    style={{ color: "var(--cl)" }}
+                  >
                     {it.id || "—"}
                   </span>
                 </div>
@@ -154,6 +170,26 @@ function KerangkaTabel() {
         />
       ))}
     </div>
+  );
+}
+
+function IkonRiwayat() {
+  return (
+    <svg
+      width={22}
+      height={22}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
   );
 }
 

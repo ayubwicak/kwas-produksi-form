@@ -44,14 +44,17 @@ export default function PinGate({ onSukses }: { onSukses?: () => void }) {
   }
 
   return (
-    <div className="app bg-[var(--bg)]">
-      <div className="flex flex-1 items-center justify-center px-4 py-10">
+    <div className="app pin-layar">
+      <span className="pin-aura pin-aura-satu" aria-hidden />
+      <span className="pin-aura pin-aura-dua" aria-hidden />
+
+      <div className="pin-in">
         <form
           onSubmit={masuk}
-          className="kartu kartu-form w-full max-w-sm p-6 sm:p-7"
+          className="kartu pin-kartu"
           aria-labelledby="judul-pin"
         >
-          <div className="logo-img logo-img-pingate mb-6" aria-hidden>
+          <div className="logo-img logo-img-pingate pin-logo" aria-hidden>
             <Image
               src="/logo-kwas.png"
               alt=""
@@ -76,7 +79,7 @@ export default function PinGate({ onSukses }: { onSukses?: () => void }) {
             id="pin"
             type="password"
             autoComplete="current-password"
-            className={`kontrol mono text-center text-lg tracking-widest ${salah ? "kontrol-salah" : ""}`}
+            className={`kontrol mono text-center text-[length:var(--fs-input)] tracking-widest ${salah ? "kontrol-salah" : ""}`}
             value={pin}
             onChange={(e) => {
               setPin(e.target.value);
@@ -100,5 +103,25 @@ export default function PinGate({ onSukses }: { onSukses?: () => void }) {
         </form>
       </div>
     </div>
+  );
+}
+
+function IkonKunci() {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="4" y="10" width="16" height="11" rx="2.5" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      <path d="M12 14.5v2.5" />
+    </svg>
   );
 }

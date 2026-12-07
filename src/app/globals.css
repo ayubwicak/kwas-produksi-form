@@ -38,7 +38,28 @@
 
     --naungan: 0 1px 2px rgba(15, 23, 42, 0.04),
       0 8px 24px -8px rgba(15, 23, 42, 0.07);
-    --radius: 16px;
+    --radius: 18px;
+
+    /* ---- Skala tipografi -------------------------------------------------
+       Nilai dasar = desktop. Ponsel menimpa token ini di media query
+       (max-width: 639px) supaya seluruh komponen ikut mengecil tanpa
+       menduplikasi font-size di banyak aturan. */
+    --fs-halaman: 22px;
+    --fw-halaman: 800;
+    --fs-kartu: 17px;
+    --fw-kartu: 780;
+    --fs-label: 13px;
+    --fw-label: 650;
+    --fs-input: 14px;
+    --fs-bantuan: 12.5px;
+    --fs-tombol: 14px;
+    --fw-tombol: 650;
+    --fs-opsi: 13px;
+    --fs-tab: 13px;
+    --fs-angka: 14px;
+    --fs-mono: 10.5px;
+    --fs-footer: 12px;
+    --h-kontrol: 44px;
 
     /* Nilai default saat komponen berada di luar konteks sheet. */
     --c: #f1f5f9;
@@ -102,6 +123,25 @@
     /* min-height (bukan height) supaya konten tetap mengalir & bisa tumbuh. */
     min-height: 100dvh;
     overflow-x: hidden;
+  }
+
+  /* Kontrol form mewarisi keluarga font & tracking dari konteksnya,
+     sehingga tidak ada input/button yang memakai font bawaan browser. */
+  button,
+  input,
+  select,
+  textarea,
+  optgroup,
+  option {
+    font-family: inherit;
+    letter-spacing: inherit;
+  }
+
+  /* Kontrol yang tidak memakai kelas khusus tetap ikut skala input. */
+  input,
+  select,
+  textarea {
+    font-size: var(--fs-input);
   }
 
   /* Fokus keyboard harus selalu terlihat jelas. */
@@ -185,8 +225,10 @@
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    /* Bg fallback bila tidak ada kartu penuh (mis. layar PIN). */
-    background: var(--bg);
+    /* Cahaya lembut di bagian atas supaya latar tidak terasa datar. */
+    background:
+      radial-gradient(80rem 34rem at 50% -18%, #e8eef8 0%, transparent 62%),
+      var(--bg);
   }
 
   /* ------------------------------------------------------------------ Header */
@@ -194,13 +236,32 @@
     position: sticky;
     top: 0;
     z-index: 30;
-    background: rgba(15, 23, 42, 0.95);
+    background: linear-gradient(180deg, #0b1220 0%, #101d31 100%);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
     color: #fff;
-    border-bottom: 1px solid rgba(30, 41, 59, 0.9);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+    border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+    box-shadow: 0 8px 24px -18px rgba(2, 6, 23, 0.8);
     padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  /* Garis aksen tipis yang ikut warna kategori aktif. */
+  .topbar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--cl) 22%,
+      var(--cl) 78%,
+      transparent 100%
+    );
+    opacity: 0.85;
+    pointer-events: none;
   }
 
   .topbar-in {
@@ -239,6 +300,35 @@
   .logo-img-pingate {
     width: 176px;
     height: 56px;
+  }
+
+  /* Nama aplikasi di samping logo (desktop saja). */
+  .brand-teks {
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    padding-left: 14px;
+    margin-left: 2px;
+    border-left: 1px solid rgba(148, 163, 184, 0.28);
+    line-height: 1.15;
+  }
+
+  .brand-nama {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.13em;
+    color: #f8fafc;
+    white-space: nowrap;
+  }
+
+  .brand-sub {
+    margin-top: 2px;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: #94a3b8;
+    white-space: nowrap;
   }
 
   .topbar-kanan {
@@ -345,8 +435,78 @@
   /* ---------------------------------------------------------------- Kerangka */
   .wrap {
     width: 100%;
+    max-width: 1320px;
+    margin-inline: auto;
     padding: 20px 16px;
     flex: 1 1 auto;
+  }
+
+  /* ------------------------------------------------------------ Judul halaman */
+  .intro {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 18px;
+  }
+
+  .intro-teks {
+    min-width: 0;
+  }
+
+  .intro-eyebrow {
+    display: block;
+    font-family: var(--font-mono), "JetBrains Mono", monospace;
+    font-size: var(--fs-mono);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--pk);
+  }
+
+  .intro h1 {
+    margin: 4px 0 0;
+    font-size: var(--fs-halaman);
+    font-weight: var(--fw-halaman);
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+    color: var(--tx);
+  }
+
+  .intro p {
+    margin: 6px 0 0;
+    max-width: 46rem;
+    font-size: var(--fs-bantuan);
+    line-height: 1.55;
+    color: var(--mu);
+  }
+
+  .intro-stat {
+    display: none;
+    flex: 0 0 auto;
+    align-items: baseline;
+    gap: 6px;
+    padding: 9px 14px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid var(--bd);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    font-size: var(--fs-bantuan);
+    color: var(--pk);
+  }
+
+  .intro-stat-label {
+    font-weight: 600;
+  }
+
+  .intro-stat-angka {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--tx);
+  }
+
+  .intro-stat-satuan {
+    font-weight: 600;
   }
 
   /* ------------------------------------------------------------------- Tabs */
@@ -364,7 +524,7 @@
     position: relative;
     overflow: hidden;
     flex: 0 0 auto;
-    width: 144px;
+    width: 150px;
     scroll-snap-align: start;
     display: flex;
     flex-direction: column;
@@ -374,48 +534,38 @@
     border: 1px solid var(--bd);
     background: #fff;
     color: var(--tx);
-    border-radius: 14px;
-    padding: 12px;
+    border-radius: 16px;
+    padding: 13px;
     font: inherit;
     cursor: pointer;
-    transition: transform 0.15s ease, background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition:
+      transform 0.18s ease,
+      background-color 0.18s,
+      border-color 0.18s,
+      box-shadow 0.18s,
+      color 0.18s;
   }
 
   .tab-kartu:hover {
-    border-color: var(--bd2);
-    background: #f8fafc;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+    border-color: color-mix(in srgb, var(--cl) 38%, var(--bd));
+    background: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 10px 20px -12px rgba(15, 23, 42, 0.22);
   }
 
   .tab-kartu[aria-selected="true"] {
-    background: var(--c);
-    border-color: var(--cl);
+    background: linear-gradient(135deg, var(--cl) 0%, var(--cl-hover) 100%);
+    border-color: transparent;
+    transform: translateY(-2px);
     box-shadow:
-      0 1px 2px rgba(15, 23, 42, 0.06),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+      0 12px 24px -12px color-mix(in srgb, var(--cl) 70%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 
   .tab-kartu[aria-selected="true"]:hover {
-    transform: none;
-  }
-
-  .tab-kartu[aria-selected="true"]::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 3px;
-    background: var(--cl);
-  }
-
-  .tab-kartu[aria-selected="true"]::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0 0;
-    height: 22px;
-    background: linear-gradient(0deg, color-mix(in srgb, var(--cl) 10%, transparent), transparent);
-    pointer-events: none;
-    border-radius: 0 0 12px 12px;
+    transform: translateY(-2px);
+    border-color: transparent;
   }
 
   .tab-atas {
@@ -430,7 +580,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 800;
     letter-spacing: 0.02em;
     padding: 3px 7px;
@@ -448,13 +598,14 @@
   }
 
   .tab-kartu[aria-selected="true"] .tab-tag {
-    background: var(--cl);
+    background: rgba(255, 255, 255, 0.16);
     color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
   }
 
   .tab-jumlah {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     min-width: 22px;
@@ -466,15 +617,15 @@
     transition: background-color 0.15s, color 0.15s;
   }
 
-  .tab-kartu[aria-selected="true"] .tab-jumlah[data-ada="true"] {
-    background: #0f172a;
+  .tab-kartu[aria-selected="true"] .tab-jumlah {
+    background: rgba(255, 255, 255, 0.18);
     color: #fff;
   }
 
   .tab-kartu b {
     display: block;
     width: 100%;
-    font-size: 13px;
+    font-size: var(--fs-tab);
     line-height: 1.3;
     font-weight: 650;
     letter-spacing: -0.01em;
@@ -490,7 +641,7 @@
   }
 
   .tab-kartu[aria-selected="true"] b {
-    color: var(--tx);
+    color: #fff;
   }
 
   .tab-nama-pendek {
@@ -504,13 +655,13 @@
     border-radius: var(--radius);
     box-shadow:
       0 1px 2px rgba(15, 23, 42, 0.04),
-      0 6px 20px -6px rgba(15, 23, 42, 0.06);
+      0 10px 30px -14px rgba(15, 23, 42, 0.12);
   }
 
   .kartu:hover {
     box-shadow:
       0 1px 2px rgba(15, 23, 42, 0.04),
-      0 10px 28px -8px rgba(15, 23, 42, 0.09);
+      0 16px 40px -18px rgba(15, 23, 42, 0.18);
   }
 
   .kartu-form {
@@ -525,9 +676,11 @@
     justify-content: space-between;
     gap: 12px;
     padding: 18px 16px;
-    background: linear-gradient(180deg, rgba(248, 250, 252, 0.9), rgba(248, 250, 252, 0.55));
+    background:
+      radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--cl) 9%, transparent), transparent 58%),
+      linear-gradient(180deg, #fbfcfe 0%, #ffffff 100%);
     border-bottom: 1px solid rgba(226, 232, 240, 0.75);
-    border-radius: 13px 13px 0 0;
+    border-radius: calc(var(--radius) - 3px) calc(var(--radius) - 3px) 0 0;
   }
 
   .kartu-kepala > div:first-child {
@@ -558,15 +711,15 @@
 
   .kepala h2 {
     margin: 0;
-    font-size: 17px;
-    font-weight: 780;
+    font-size: var(--fs-kartu);
+    font-weight: var(--fw-kartu);
     letter-spacing: -0.03em;
     color: var(--tx);
   }
 
   .kepala .tag {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10.5px;
+    font-size: var(--fs-mono);
     font-weight: 800;
     letter-spacing: 0.04em;
     padding: 3px 9px;
@@ -579,7 +732,7 @@
 
   .hint {
     margin: 8px 0 0;
-    font-size: 12.5px;
+    font-size: var(--fs-bantuan);
     line-height: 1.55;
     color: var(--mu);
     max-width: 42rem;
@@ -596,7 +749,7 @@
     gap: 4px;
     flex: 0 0 auto;
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 500;
     color: var(--pk);
     background: #fff;
@@ -617,13 +770,13 @@
     background: #f8fafc;
     border: 1px solid var(--bd);
     box-shadow: 0 1px 0 rgba(15, 23, 42, 0.06);
-    font-size: 10px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     color: var(--tx);
   }
 
   .shortcut-plus {
-    font-size: 10px;
+    font-size: var(--fs-mono);
     color: var(--mu);
   }
 
@@ -659,7 +812,7 @@
 
   .alur-label {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -667,7 +820,7 @@
   }
 
   .alur-arah {
-    font-size: 12.5px;
+    font-size: var(--fs-bantuan);
     font-weight: 700;
     letter-spacing: -0.01em;
     color: var(--cl);
@@ -691,7 +844,7 @@
     border: 1px solid color-mix(in srgb, var(--cl) 22%, var(--bd));
     color: var(--tx);
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 11.5px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     white-space: nowrap;
   }
@@ -720,7 +873,7 @@
   .alur-hint {
     display: none;
     margin-left: auto;
-    font-size: 11.5px;
+    font-size: var(--fs-bantuan);
     font-weight: 500;
     color: var(--pk);
     text-align: right;
@@ -747,8 +900,8 @@
 
   .label {
     display: block;
-    font-size: 13px;
-    font-weight: 650;
+    font-size: var(--fs-label);
+    font-weight: var(--fw-label);
     letter-spacing: -0.01em;
     color: #334155;
     margin-bottom: 8px;
@@ -762,10 +915,11 @@
 
   .kontrol {
     width: 100%;
-    height: 48px;
+    height: var(--h-kontrol);
     font: inherit;
-    font-size: 16px;
+    font-size: var(--fs-input);
     font-weight: 450;
+    letter-spacing: inherit;
     color: var(--tx);
     background: var(--input);
     border: 1px solid var(--bd2);
@@ -775,7 +929,8 @@
   }
 
   .kontrol::placeholder {
-    color: #94a3b8;
+    color: var(--pk);
+    opacity: 0.6;
     font-weight: 400;
   }
 
@@ -817,7 +972,7 @@
     align-items: flex-start;
     gap: 6px;
     margin-top: 6px;
-    font-size: 12px;
+    font-size: var(--fs-bantuan);
     font-weight: 500;
     color: var(--bad);
   }
@@ -874,7 +1029,7 @@
     background: none;
     color: var(--mu);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--fs-opsi);
     font-weight: 650;
     letter-spacing: -0.01em;
     line-height: 1.25;
@@ -892,12 +1047,16 @@
   }
 
   .segmen-item[aria-pressed="true"] {
-    background: var(--cl);
+    background: linear-gradient(135deg, var(--cl) 0%, var(--cl-hover) 100%);
     color: #fff;
     font-weight: 700;
     box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.15),
-      0 1px 2px rgba(15, 23, 42, 0.08);
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 4px 12px -6px color-mix(in srgb, var(--cl) 65%, transparent);
+  }
+
+  .segmen-item:active:not(:disabled) {
+    transform: scale(0.985);
   }
 
   .segmen-item:disabled {
@@ -912,7 +1071,7 @@
 
   /* Nilai otomatis / read-only (mis. "Ke" pada #INT arah Maju). */
   .ro {
-    height: 48px;
+    height: var(--h-kontrol);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -922,7 +1081,7 @@
     border: 1px dashed var(--bd2);
     border-radius: 12px;
     color: var(--pk);
-    font-size: 14px;
+    font-size: var(--fs-input);
     letter-spacing: -0.01em;
   }
 
@@ -946,7 +1105,7 @@
   .ro-label {
     flex: 0 0 auto;
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -967,7 +1126,7 @@
   .num-wrap {
     display: flex;
     align-items: center;
-    height: 48px;
+    height: var(--h-kontrol);
     border: 1px solid var(--bd2);
     border-radius: 12px;
     background: #fff;
@@ -1032,7 +1191,7 @@
     padding: 0 8px;
     text-align: center;
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 17px;
+    font-size: var(--fs-angka);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
@@ -1044,7 +1203,8 @@
   }
 
   .num-input::placeholder {
-    color: #94a3b8;
+    color: var(--pk);
+    opacity: 0.6;
   }
 
   .num-cepat {
@@ -1060,7 +1220,7 @@
     background: rgba(248, 250, 252, 0.8);
     color: var(--mu);
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 12px;
+    font-size: var(--fs-angka);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
@@ -1127,7 +1287,7 @@
     background: none;
     color: var(--tx);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--fs-opsi);
     font-weight: 500;
     text-align: left;
     cursor: pointer;
@@ -1145,7 +1305,7 @@
 
   .opsi-kosong {
     padding: 10px 12px;
-    font-size: 13px;
+    font-size: var(--fs-bantuan);
     color: var(--pk);
     text-align: center;
   }
@@ -1204,7 +1364,7 @@
 
   .sheet-judul {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--fs-kartu);
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--tx);
@@ -1217,7 +1377,7 @@
     background: #f1f5f9;
     color: var(--mu);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--fs-bantuan);
     font-weight: 600;
     cursor: pointer;
   }
@@ -1243,7 +1403,7 @@
     border-radius: 12px;
     background: #fff;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--fs-input);
     color: var(--tx);
   }
 
@@ -1280,7 +1440,7 @@
     background: #fff;
     color: var(--tx);
     font: inherit;
-    font-size: 16px;
+    font-size: var(--fs-input);
     font-weight: 500;
     text-align: left;
     cursor: pointer;
@@ -1299,7 +1459,7 @@
   .sheet-kosong {
     padding: 32px 20px;
     text-align: center;
-    font-size: 14px;
+    font-size: var(--fs-bantuan);
     color: var(--pk);
   }
 
@@ -1308,7 +1468,9 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: 28px;
+    margin-top: 26px;
+    padding-top: 20px;
+    border-top: 1px dashed var(--bd);
   }
 
   .btn {
@@ -1321,8 +1483,8 @@
     border-radius: 12px;
     border: 0;
     font: inherit;
-    font-size: 14px;
-    font-weight: 650;
+    font-size: var(--fs-tombol);
+    font-weight: var(--fw-tombol);
     letter-spacing: -0.01em;
     white-space: nowrap;
     cursor: pointer;
@@ -1344,6 +1506,10 @@
       0 4px 12px -4px color-mix(in srgb, var(--cl) 45%, transparent),
       inset 0 0 0 1px rgba(255, 255, 255, 0.2);
     transform: translateY(-1px);
+  }
+
+  .btn-utama:active:not(:disabled) {
+    transform: translateY(0) scale(0.99);
   }
 
   .btn-utama:disabled {
@@ -1385,7 +1551,7 @@
     background: none;
     color: var(--mu);
     font: inherit;
-    font-size: 12.5px;
+    font-size: var(--fs-bantuan);
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -1407,7 +1573,7 @@
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: 13px;
+    font-size: var(--fs-bantuan);
     border-radius: 12px;
     overflow: hidden;
   }
@@ -1416,7 +1582,7 @@
     text-align: left;
     white-space: nowrap;
     padding: 11px 12px;
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 700;
     letter-spacing: 0.02em;
     text-transform: uppercase;
@@ -1466,7 +1632,7 @@
     background: #0f172a;
     color: #fff;
     border: 1px solid rgba(51, 65, 85, 0.8);
-    font-size: 13px;
+    font-size: var(--fs-bantuan);
     font-weight: 500;
     line-height: 1.4;
     box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.45);
@@ -1521,14 +1687,14 @@
 
   .peringatan-judul {
     margin: 0 0 4px;
-    font-size: 14px;
+    font-size: var(--fs-label);
     font-weight: 700;
     color: var(--tx);
   }
 
   .peringatan-teks {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--fs-bantuan);
     line-height: 1.5;
     color: var(--mu);
     overflow-wrap: anywhere;
@@ -1550,21 +1716,21 @@
     background: #fff;
     border: 1px solid rgba(220, 38, 38, 0.25);
     color: var(--bad);
-    font-size: 12px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
 
   .peringatan-petunjuk {
     margin: 10px 0 0;
-    font-size: 12.5px;
+    font-size: var(--fs-bantuan);
     line-height: 1.5;
     color: var(--pk);
   }
 
   .peringatan-petunjuk code {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 12px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     color: var(--tx);
   }
@@ -1584,14 +1750,15 @@
     align-items: center;
     gap: 6px;
     margin: 0;
-    font-size: 14px;
-    font-weight: 750;
+    font-size: var(--fs-kartu);
+    font-weight: var(--fw-kartu);
     letter-spacing: -0.02em;
   }
 
   .riwayat-judul span {
+    font-size: var(--fs-kartu);
+    font-weight: var(--fw-kartu);
     color: var(--pk);
-    font-weight: 650;
   }
 
   .riwayat-alat {
@@ -1601,7 +1768,7 @@
   }
 
   .riwayat-jumlah {
-    font-size: 11.5px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     color: var(--pk);
     background: #f1f5f9;
@@ -1611,6 +1778,48 @@
 
   .riwayat-kosong {
     padding: 0 16px 20px;
+  }
+
+  .riwayat-kosong-kotak {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 16px;
+    border: 1px dashed var(--bd2);
+    border-radius: 14px;
+    background: rgba(248, 250, 252, 0.7);
+  }
+
+  .riwayat-kosong-ikon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+    border-radius: 12px;
+    background: var(--c);
+    color: var(--cl);
+    border: 1px solid color-mix(in srgb, var(--cl) 16%, var(--bd));
+  }
+
+  .riwayat-kosong-judul {
+    margin: 0;
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--tx);
+  }
+
+  .riwayat-kosong-teks {
+    margin: 3px 0 0;
+    font-size: var(--fs-bantuan);
+    line-height: 1.5;
+    color: var(--pk);
+  }
+
+  .riwayat-kosong-teks b {
+    font-weight: 650;
+    color: var(--mu);
   }
 
   .riwayat-tabel {
@@ -1633,7 +1842,7 @@
     background: #fff;
     border-top: 1px solid var(--bd);
     color: var(--pk);
-    font-size: 12px;
+    font-size: var(--fs-footer);
   }
 
   .footer-in {
@@ -1661,7 +1870,7 @@
 
   .footer-versi {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     padding: 2px 6px;
     border-radius: 5px;
@@ -1703,7 +1912,7 @@
 
   .footer-kbd {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     padding: 2px 6px;
     border-radius: 5px;
@@ -1718,6 +1927,101 @@
     border-radius: 50%;
     background: var(--ok);
     box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+  }
+
+  /* ------------------------------------------------------------------ PIN */
+  .pin-layar {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(60rem 34rem at 15% -10%, #dbe7fb 0%, transparent 55%),
+      radial-gradient(48rem 30rem at 95% 105%, #dcfce7 0%, transparent 55%),
+      var(--bg);
+  }
+
+  .pin-aura {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .pin-aura-satu {
+    width: 22rem;
+    height: 22rem;
+    top: -8rem;
+    left: 50%;
+    transform: translateX(-70%);
+    background: rgba(99, 102, 241, 0.28);
+  }
+
+  .pin-aura-dua {
+    width: 18rem;
+    height: 18rem;
+    bottom: -7rem;
+    left: 50%;
+    transform: translateX(-15%);
+    background: rgba(16, 185, 129, 0.22);
+  }
+
+  .pin-in {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 40px 16px calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pin-kartu {
+    position: relative;
+    width: 100%;
+    max-width: 25rem;
+    padding: 28px 24px 26px;
+    border-top: 3px solid var(--cl);
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 28px 60px -28px rgba(15, 23, 42, 0.35);
+  }
+
+  .pin-logo {
+    width: 168px;
+    height: 54px;
+    margin-bottom: 18px;
+  }
+
+  .pin-ikon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--cl) 0%, var(--cl-hover) 100%);
+    color: #fff;
+    box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--cl) 70%, transparent);
+  }
+
+  .pin-judul {
+    margin: 0;
+    font-size: var(--fs-halaman);
+    font-weight: var(--fw-halaman);
+    letter-spacing: -0.03em;
+    color: var(--tx);
+  }
+
+  .pin-judul span {
+    color: var(--cl);
+  }
+
+  .pin-teks {
+    margin: 6px 0 0;
+    font-size: var(--fs-bantuan);
+    line-height: 1.55;
+    color: var(--mu);
   }
 }
 
@@ -1781,9 +2085,32 @@
    Desktop (≥ 640px)
    ========================================================================== */
 @media (min-width: 640px) {
+  :root {
+    --fs-halaman: 24px;
+    --fs-kartu: 20px;
+    --fs-bantuan: 13px;
+    --fs-opsi: 14px;
+    --fs-tab: 14px;
+    --fs-angka: 15px;
+    --fs-mono: 11px;
+  }
+
   .topbar-in {
     padding: 0 clamp(24px, 3vw, 72px);
-    height: 62px;
+    height: 66px;
+  }
+
+  .brand-teks {
+    display: flex;
+  }
+
+  .intro {
+    align-items: center;
+    margin-bottom: 22px;
+  }
+
+  .intro-stat {
+    display: flex;
   }
 
   .logo-img {
@@ -1839,17 +2166,12 @@
   }
 
   .tab-tag {
-    font-size: 12px;
     padding: 4px 8px;
   }
 
   .tab-tag svg {
     width: 14px;
     height: 14px;
-  }
-
-  .tab-kartu b {
-    font-size: 14px;
   }
 
   .kartu-kepala {
@@ -1880,14 +2202,6 @@
     max-width: 62rem;
   }
 
-  .kepala h2 {
-    font-size: 20px;
-  }
-
-  .hint {
-    font-size: 14px;
-  }
-
   .shortcut {
     display: inline-flex;
     align-items: center;
@@ -1895,7 +2209,7 @@
     flex: 0 0 auto;
     width: fit-content;
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 500;
     color: var(--pk);
     background: #fff;
@@ -1917,8 +2231,7 @@
   }
 
   .kontrol {
-    height: 44px;
-    font-size: 14px;
+    height: var(--h-kontrol);
   }
 
   .segmen[data-opsi="4"] {
@@ -1932,15 +2245,11 @@
   .segmen-item {
     min-height: 38px;
     padding: 7px 14px;
-    font-size: 14px;
   }
 
-  .ro {
-    height: 44px;
-  }
-
+  .ro,
   .num-wrap {
-    height: 44px;
+    height: var(--h-kontrol);
   }
 
   .num-step {
@@ -1948,13 +2257,8 @@
     font-size: 20px;
   }
 
-  .num-input {
-    font-size: 15px;
-  }
-
   .btn {
     height: 44px;
-    font-size: 14px;
     padding: 0 22px;
   }
 
@@ -2028,6 +2332,28 @@
    Ponsel (< 640px)
    ========================================================================== */
 @media (max-width: 639px) {
+  /* Skala tipografi ponsel: kompak, proporsional untuk 360–430px. */
+  :root {
+    --fs-halaman: 20px;
+    --fw-halaman: 700;
+    --fs-kartu: 15px;
+    --fw-kartu: 600;
+    --fs-label: 12.5px;
+    --fw-label: 600;
+    --fs-input: 14px;
+    --fs-bantuan: 12px;
+    --fs-tombol: 14px;
+    --fw-tombol: 600;
+    --fs-opsi: 13px;
+    /* Lima tab dalam satu baris: mengecil sedikit di ponsel sempit agar
+       "Internal"/"Finishing" tetap satu baris tanpa terpotong. */
+    --fs-tab: clamp(11px, 3.1vw, 13px);
+    --fs-angka: 13px;
+    --fs-mono: 10.5px;
+    --fs-footer: 12px;
+    --h-kontrol: 42px;
+  }
+
   /* Topbar dirapatkan: chip kanan (sesi + status) tidak boleh mendesak judul. */
   .topbar-in {
     padding: 0 12px;
@@ -2040,8 +2366,33 @@
   }
 
   .logo-img {
-    width: 58px;
-    height: 19px;
+    width: 62px;
+    height: 20px;
+  }
+
+  /* Judul halaman ringkas: deskripsi panjang disembunyikan di ponsel. */
+  .intro {
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .intro-eyebrow {
+    font-size: var(--fs-mono);
+    letter-spacing: 0.12em;
+  }
+
+  .intro h1 {
+    margin-top: 3px;
+    font-size: var(--fs-halaman);
+  }
+
+  .intro p {
+    display: none;
+  }
+
+  /* Pintasan keyboard tidak relevan di layar sentuh. */
+  .shortcut {
+    display: none;
   }
 
   .logo-img-pingate {
@@ -2090,6 +2441,15 @@
     gap: 4px;
   }
 
+  /* Ponsel memakai nama tab pendek agar kelima kartu muat satu baris. */
+  .tab-nama-panjang {
+    display: none;
+  }
+
+  .tab-nama-pendek {
+    display: block;
+  }
+
   /* Lima tab sebaris penuh (tanpa geser) seperti referensi mobile. */
   .tabbar {
     display: grid;
@@ -2104,14 +2464,28 @@
     width: auto;
     min-width: 0;
     gap: 6px;
-    padding: 8px 5px;
-    border-radius: 10px;
+    padding: 9px 5px;
+    border-radius: 12px;
+    transform: none;
+  }
+
+  .tab-kartu:hover {
+    transform: none;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .tab-kartu[aria-selected="true"],
+  .tab-kartu[aria-selected="true"]:hover {
+    transform: none;
+    box-shadow:
+      0 8px 16px -10px color-mix(in srgb, var(--cl) 70%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
   }
 
   .tab-kartu b {
     font-size: 11px;
     line-height: 1.25;
-    -webkit-line-clamp: 2;
+    overflow-wrap: normal;
   }
 
   .tab-atas {
@@ -2182,16 +2556,7 @@
     line-height: 1.5;
   }
 
-  /* Chip Ctrl + Enter tampil di bawah deskripsi seperti referensi. */
-  .shortcut {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-top: 9px;
-    font-size: 10px;
-    padding: 3px 8px;
-    border-radius: 6px;
-  }
+  /* Chip Ctrl + Enter tidak ditampilkan di ponsel (tidak ada keyboard fisik). */
 
   .kartu-isi {
     padding: 14px;
@@ -2259,16 +2624,16 @@
     font-size: 13px;
   }
 
-  /* Target sentuh tetap ≥44px dan font input 16px (cegah auto-zoom iOS). */
+  /* Tinggi ringkas (42px) tetapi tetap di atas target sentuh 40px. */
   .kontrol {
-    height: 44px;
-    font-size: 16px;
+    height: var(--h-kontrol);
+    font-size: var(--fs-input);
     border-radius: 10px;
     padding: 0 11px;
   }
 
   .ro {
-    height: 44px;
+    height: var(--h-kontrol);
     border-radius: 10px;
     padding: 0 9px;
     gap: 6px;
@@ -2309,7 +2674,7 @@
   }
 
   .num-wrap {
-    height: 46px;
+    height: var(--h-kontrol);
     border-radius: 10px;
   }
 
@@ -2319,7 +2684,7 @@
   }
 
   .num-input {
-    font-size: 16px;
+    font-size: var(--fs-angka);
   }
 
   .num-cepat {
@@ -2341,11 +2706,12 @@
     gap: 10px;
     margin: 18px -14px -14px;
     padding: 11px 14px calc(13px + env(safe-area-inset-bottom, 0px));
-    background: rgba(255, 255, 255, 0.95);
+    background: rgba(255, 255, 255, 0.96);
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
     border-top: 1px solid var(--bd);
-    border-radius: 0 0 13px 13px;
+    border-radius: 0 0 16px 16px;
+    box-shadow: 0 -10px 24px -18px rgba(15, 23, 42, 0.5);
   }
 
   .btn {
@@ -2380,25 +2746,25 @@
 
   .footer-kiri {
     gap: 6px;
-    font-size: 11px;
+    font-size: var(--fs-footer);
   }
 
   .footer-merek {
-    font-size: 12.5px;
+    font-size: var(--fs-footer);
   }
 
   .footer-versi {
-    font-size: 9px;
+    font-size: var(--fs-mono);
     padding: 1px 5px;
   }
 
   .footer-kanan {
     gap: 12px;
-    font-size: 11px;
+    font-size: var(--fs-footer);
   }
 
   .footer-item strong {
-    font-size: 11.5px;
+    font-size: var(--fs-footer);
   }
 
   .footer-titik {
@@ -2412,7 +2778,7 @@
   }
 
   .riwayat-jumlah {
-    font-size: 12px;
+    font-size: var(--fs-mono);
   }
 
   .riwayat-kosong {
@@ -2464,12 +2830,12 @@
     justify-content: space-between;
     gap: 8px;
     min-width: 0;
-    font-size: 13px;
+    font-size: var(--fs-opsi);
   }
 
   .riwayat-label {
     color: var(--pk);
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 650;
     flex: 0 0 auto;
   }
@@ -2499,7 +2865,7 @@
   }
 
   .peringatan-chip {
-    font-size: 11.5px;
+    font-size: var(--fs-mono);
   }
 
   /* Toast: muncul di bawah topbar agar tidak menutupi tombol aksi. */
@@ -2510,7 +2876,7 @@
     width: auto;
     max-width: none;
     transform: translateY(-8px);
-    font-size: 13px;
+    font-size: var(--fs-bantuan);
     padding: 10px 12px;
     border-radius: 12px;
   }
@@ -2521,20 +2887,28 @@
 
   .opsi {
     min-height: 44px;
-    font-size: 15px;
+    font-size: var(--fs-opsi);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   iOS Safari saja: input di bawah 16px memicu auto-zoom saat difokus.
+   Android/Chrome/desktop tetap memakai 14px (atau token komponennya).
+   -------------------------------------------------------------------------- */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea,
+  /* Kelas dengan font-size sendiri perlu ikut ditimpa agar aturan ini menang
+     atas spesifisitas kelas. */
+  .kontrol,
+  .num-input {
+    font-size: 16px;
   }
 }
 
 /* Layar sempit (≤ 400px): nama tab dipendekkan agar tidak terpotong elipsis. */
 @media (max-width: 400px) {
-  .tab-nama-panjang {
-    display: none;
-  }
-
-  .tab-nama-pendek {
-    display: inline;
-  }
-
   /* Ikon di chip tag dilepas agar "#REJECT" tetap utuh sebaris. */
   .tab-tag svg {
     display: none;

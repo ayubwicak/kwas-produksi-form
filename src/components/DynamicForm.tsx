@@ -94,7 +94,7 @@ export default function DynamicForm({
         <p
           id={`err-${def.key}-form`}
           role="alert"
-          className="mb-4 rounded-xl px-3 py-2 text-[13px] font-medium"
+          className="mb-4 rounded-xl px-3 py-2 text-[length:var(--fs-bantuan)] font-medium"
           style={{ background: "var(--bad-bg)", color: "var(--bad)" }}
         >
           {errors._form}
@@ -258,7 +258,7 @@ function IsianField({
 
   const bantuan = field.bantuan && !error && (
     <p
-      className="bantuan mt-1.5 text-[12px] leading-relaxed"
+      className="bantuan mt-1.5 text-[length:var(--fs-bantuan)] leading-relaxed"
       style={{ color: "var(--pk)" }}
     >
       {field.bantuan}
@@ -279,7 +279,9 @@ function IsianField({
                 <span className="truncate">{ke}</span>
               </>
             ) : (
-              <span className="text-[13px]">Pilih “Dari” dulu</span>
+              <span className="text-[length:var(--fs-opsi)]">
+                Pilih “Dari” dulu
+              </span>
             )}
           </span>
           <span className="ro-label" aria-hidden>
@@ -351,7 +353,10 @@ function IsianField({
           data-opsi={opsi.length}
         >
           {opsi.length === 0 && (
-            <span className="px-2 py-2 text-[13px]" style={{ color: "var(--mu)" }}>
+            <span
+              className="px-2 py-2 text-[length:var(--fs-opsi)]"
+              style={{ color: "var(--mu)" }}
+            >
               Menyiapkan pilihan…
             </span>
           )}

@@ -665,6 +665,8 @@ export default function Aplikasi() {
   }
 
 
+  const totalHariIni = TAB_ORDER.reduce((n, k) => n + (hariIni[k] ?? 0), 0);
+
   return (
     // data-sheet memasang pasangan warna --c / --cl milik tab aktif, sehingga
     // kartu form, tombol, dan tabel riwayat otomatis ikut berubah warna.
@@ -672,7 +674,7 @@ export default function Aplikasi() {
       <Header
         status={master.status}
         onMuatUlangMaster={() => void muatMaster()}
-        totalHariIni={TAB_ORDER.reduce((n, k) => n + (hariIni[k] ?? 0), 0)}
+        totalHariIni={totalHariIni}
       />
 
       <main className="wrap">
@@ -765,9 +767,7 @@ export default function Aplikasi() {
           <div className="footer-kanan">
             <div className="footer-item">
               <span>Total hari ini:</span>
-              <strong>
-                {TAB_ORDER.reduce((n, k) => n + (hariIni[k] ?? 0), 0)} laporan
-              </strong>
+              <strong>{totalHariIni} laporan</strong>
             </div>
 
             <div className="footer-item footer-item-kbd" aria-hidden>
