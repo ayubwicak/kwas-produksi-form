@@ -22,7 +22,7 @@ export default function HistoryTable({ def, items, memuat, error, onMuatUlang }:
       <header className="riwayat-kepala">
         <h2 className="riwayat-judul">
           Riwayat
-          <span className="font-semibold" style={{ color: "var(--pk)" }}>
+          <span style={{ color: "var(--pk)" }}>
             · {def.judul}
           </span>
         </h2>
