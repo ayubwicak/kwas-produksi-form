@@ -86,7 +86,7 @@ export default function PinGate({ onSukses }: { onSukses?: () => void }) {
             type="password"
             inputMode="numeric"
             autoComplete="current-password"
-            className={`kontrol mono text-center text-lg tracking-widest ${salah ? "kontrol-salah" : ""}`}
+            className={`kontrol mono text-center text-[length:var(--fs-input)] tracking-widest ${salah ? "kontrol-salah" : ""}`}
             value={pin}
             onChange={(e) => {
               setPin(e.target.value);

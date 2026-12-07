@@ -40,6 +40,27 @@
       0 8px 24px -8px rgba(15, 23, 42, 0.07);
     --radius: 18px;
 
+    /* ---- Skala tipografi -------------------------------------------------
+       Nilai dasar = desktop. Ponsel menimpa token ini di media query
+       (max-width: 639px) supaya seluruh komponen ikut mengecil tanpa
+       menduplikasi font-size di banyak aturan. */
+    --fs-halaman: 22px;
+    --fw-halaman: 800;
+    --fs-kartu: 17px;
+    --fw-kartu: 780;
+    --fs-label: 13px;
+    --fw-label: 650;
+    --fs-input: 14px;
+    --fs-bantuan: 12.5px;
+    --fs-tombol: 14px;
+    --fw-tombol: 650;
+    --fs-opsi: 13px;
+    --fs-tab: 13px;
+    --fs-angka: 14px;
+    --fs-mono: 10.5px;
+    --fs-footer: 12px;
+    --h-kontrol: 44px;
+
     /* Nilai default saat komponen berada di luar konteks sheet. */
     --c: #f1f5f9;
     --cl: #334155;
@@ -102,6 +123,25 @@
     /* min-height (bukan height) supaya konten tetap mengalir & bisa tumbuh. */
     min-height: 100dvh;
     overflow-x: hidden;
+  }
+
+  /* Kontrol form mewarisi keluarga font & tracking dari konteksnya,
+     sehingga tidak ada input/button yang memakai font bawaan browser. */
+  button,
+  input,
+  select,
+  textarea,
+  optgroup,
+  option {
+    font-family: inherit;
+    letter-spacing: inherit;
+  }
+
+  /* Kontrol yang tidak memakai kelas khusus tetap ikut skala input. */
+  input,
+  select,
+  textarea {
+    font-size: var(--fs-input);
   }
 
   /* Fokus keyboard harus selalu terlihat jelas. */
@@ -417,7 +457,7 @@
   .intro-eyebrow {
     display: block;
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10.5px;
+    font-size: var(--fs-mono);
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -426,8 +466,8 @@
 
   .intro h1 {
     margin: 4px 0 0;
-    font-size: 22px;
-    font-weight: 800;
+    font-size: var(--fs-halaman);
+    font-weight: var(--fw-halaman);
     letter-spacing: -0.035em;
     line-height: 1.15;
     color: var(--tx);
@@ -436,7 +476,7 @@
   .intro p {
     margin: 6px 0 0;
     max-width: 46rem;
-    font-size: 13px;
+    font-size: var(--fs-bantuan);
     line-height: 1.55;
     color: var(--mu);
   }
@@ -451,7 +491,7 @@
     background: #fff;
     border: 1px solid var(--bd);
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    font-size: 12px;
+    font-size: var(--fs-bantuan);
     color: var(--pk);
   }
 
@@ -540,7 +580,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 800;
     letter-spacing: 0.02em;
     padding: 3px 7px;
@@ -565,7 +605,7 @@
 
   .tab-jumlah {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     min-width: 22px;
@@ -585,7 +625,7 @@
   .tab-kartu b {
     display: block;
     width: 100%;
-    font-size: 13px;
+    font-size: var(--fs-tab);
     line-height: 1.3;
     font-weight: 650;
     letter-spacing: -0.01em;
@@ -671,15 +711,15 @@
 
   .kepala h2 {
     margin: 0;
-    font-size: 17px;
-    font-weight: 780;
+    font-size: var(--fs-kartu);
+    font-weight: var(--fw-kartu);
     letter-spacing: -0.03em;
     color: var(--tx);
   }
 
   .kepala .tag {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10.5px;
+    font-size: var(--fs-mono);
     font-weight: 800;
     letter-spacing: 0.04em;
     padding: 3px 9px;
@@ -692,7 +732,7 @@
 
   .hint {
     margin: 8px 0 0;
-    font-size: 12.5px;
+    font-size: var(--fs-bantuan);
     line-height: 1.55;
     color: var(--mu);
     max-width: 42rem;
@@ -709,7 +749,7 @@
     gap: 4px;
     flex: 0 0 auto;
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 500;
     color: var(--pk);
     background: #fff;
@@ -730,13 +770,13 @@
     background: #f8fafc;
     border: 1px solid var(--bd);
     box-shadow: 0 1px 0 rgba(15, 23, 42, 0.06);
-    font-size: 10px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     color: var(--tx);
   }
 
   .shortcut-plus {
-    font-size: 10px;
+    font-size: var(--fs-mono);
     color: var(--mu);
   }
 
@@ -772,7 +812,7 @@
 
   .alur-label {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -780,7 +820,7 @@
   }
 
   .alur-arah {
-    font-size: 12.5px;
+    font-size: var(--fs-bantuan);
     font-weight: 700;
     letter-spacing: -0.01em;
     color: var(--cl);
@@ -804,7 +844,7 @@
     border: 1px solid color-mix(in srgb, var(--cl) 22%, var(--bd));
     color: var(--tx);
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 11.5px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     white-space: nowrap;
   }
@@ -833,7 +873,7 @@
   .alur-hint {
     display: none;
     margin-left: auto;
-    font-size: 11.5px;
+    font-size: var(--fs-bantuan);
     font-weight: 500;
     color: var(--pk);
     text-align: right;
@@ -860,8 +900,8 @@
 
   .label {
     display: block;
-    font-size: 13px;
-    font-weight: 650;
+    font-size: var(--fs-label);
+    font-weight: var(--fw-label);
     letter-spacing: -0.01em;
     color: #334155;
     margin-bottom: 8px;
@@ -875,10 +915,11 @@
 
   .kontrol {
     width: 100%;
-    height: 48px;
+    height: var(--h-kontrol);
     font: inherit;
-    font-size: 16px;
+    font-size: var(--fs-input);
     font-weight: 450;
+    letter-spacing: inherit;
     color: var(--tx);
     background: var(--input);
     border: 1px solid var(--bd2);
@@ -888,7 +929,8 @@
   }
 
   .kontrol::placeholder {
-    color: #94a3b8;
+    color: var(--pk);
+    opacity: 0.6;
     font-weight: 400;
   }
 
@@ -930,7 +972,7 @@
     align-items: flex-start;
     gap: 6px;
     margin-top: 6px;
-    font-size: 12px;
+    font-size: var(--fs-bantuan);
     font-weight: 500;
     color: var(--bad);
   }
@@ -979,7 +1021,7 @@
     background: none;
     color: var(--mu);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--fs-opsi);
     font-weight: 650;
     letter-spacing: -0.01em;
     line-height: 1.25;
@@ -1021,7 +1063,7 @@
 
   /* Nilai otomatis / read-only (mis. "Ke" pada #INT arah Maju). */
   .ro {
-    height: 48px;
+    height: var(--h-kontrol);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1031,7 +1073,7 @@
     border: 1px dashed var(--bd2);
     border-radius: 12px;
     color: var(--pk);
-    font-size: 14px;
+    font-size: var(--fs-input);
     letter-spacing: -0.01em;
   }
 
@@ -1055,7 +1097,7 @@
   .ro-label {
     flex: 0 0 auto;
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -1076,7 +1118,7 @@
   .num-wrap {
     display: flex;
     align-items: center;
-    height: 48px;
+    height: var(--h-kontrol);
     border: 1px solid var(--bd2);
     border-radius: 12px;
     background: #fff;
@@ -1141,7 +1183,7 @@
     padding: 0 8px;
     text-align: center;
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 17px;
+    font-size: var(--fs-angka);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
@@ -1153,7 +1195,8 @@
   }
 
   .num-input::placeholder {
-    color: #94a3b8;
+    color: var(--pk);
+    opacity: 0.6;
   }
 
   .num-cepat {
@@ -1169,7 +1212,7 @@
     background: rgba(248, 250, 252, 0.8);
     color: var(--mu);
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 12px;
+    font-size: var(--fs-angka);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
@@ -1236,7 +1279,7 @@
     background: none;
     color: var(--tx);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--fs-opsi);
     font-weight: 500;
     text-align: left;
     cursor: pointer;
@@ -1254,7 +1297,7 @@
 
   .opsi-kosong {
     padding: 10px 12px;
-    font-size: 13px;
+    font-size: var(--fs-bantuan);
     color: var(--pk);
     text-align: center;
   }
@@ -1313,7 +1356,7 @@
 
   .sheet-judul {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--fs-kartu);
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--tx);
@@ -1326,7 +1369,7 @@
     background: #f1f5f9;
     color: var(--mu);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--fs-bantuan);
     font-weight: 600;
     cursor: pointer;
   }
@@ -1352,7 +1395,7 @@
     border-radius: 12px;
     background: #fff;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--fs-input);
     color: var(--tx);
   }
 
@@ -1389,7 +1432,7 @@
     background: #fff;
     color: var(--tx);
     font: inherit;
-    font-size: 16px;
+    font-size: var(--fs-input);
     font-weight: 500;
     text-align: left;
     cursor: pointer;
@@ -1408,7 +1451,7 @@
   .sheet-kosong {
     padding: 32px 20px;
     text-align: center;
-    font-size: 14px;
+    font-size: var(--fs-bantuan);
     color: var(--pk);
   }
 
@@ -1432,8 +1475,8 @@
     border-radius: 12px;
     border: 0;
     font: inherit;
-    font-size: 14px;
-    font-weight: 650;
+    font-size: var(--fs-tombol);
+    font-weight: var(--fw-tombol);
     letter-spacing: -0.01em;
     white-space: nowrap;
     cursor: pointer;
@@ -1500,7 +1543,7 @@
     background: none;
     color: var(--mu);
     font: inherit;
-    font-size: 12.5px;
+    font-size: var(--fs-bantuan);
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -1522,7 +1565,7 @@
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: 13px;
+    font-size: var(--fs-bantuan);
     border-radius: 12px;
     overflow: hidden;
   }
@@ -1531,7 +1574,7 @@
     text-align: left;
     white-space: nowrap;
     padding: 11px 12px;
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 700;
     letter-spacing: 0.02em;
     text-transform: uppercase;
@@ -1581,7 +1624,7 @@
     background: #0f172a;
     color: #fff;
     border: 1px solid rgba(51, 65, 85, 0.8);
-    font-size: 13px;
+    font-size: var(--fs-bantuan);
     font-weight: 500;
     line-height: 1.4;
     box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.45);
@@ -1636,14 +1679,14 @@
 
   .peringatan-judul {
     margin: 0 0 4px;
-    font-size: 14px;
+    font-size: var(--fs-label);
     font-weight: 700;
     color: var(--tx);
   }
 
   .peringatan-teks {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--fs-bantuan);
     line-height: 1.5;
     color: var(--mu);
     overflow-wrap: anywhere;
@@ -1665,21 +1708,21 @@
     background: #fff;
     border: 1px solid rgba(220, 38, 38, 0.25);
     color: var(--bad);
-    font-size: 12px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
 
   .peringatan-petunjuk {
     margin: 10px 0 0;
-    font-size: 12.5px;
+    font-size: var(--fs-bantuan);
     line-height: 1.5;
     color: var(--pk);
   }
 
   .peringatan-petunjuk code {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 12px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     color: var(--tx);
   }
@@ -1699,14 +1742,14 @@
     align-items: center;
     gap: 6px;
     margin: 0;
-    font-size: 14px;
-    font-weight: 750;
+    font-size: var(--fs-kartu);
+    font-weight: var(--fw-kartu);
     letter-spacing: -0.02em;
   }
 
   .riwayat-judul span {
     color: var(--pk);
-    font-weight: 650;
+    font-weight: 600;
   }
 
   .riwayat-alat {
@@ -1716,7 +1759,7 @@
   }
 
   .riwayat-jumlah {
-    font-size: 11.5px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     color: var(--pk);
     background: #f1f5f9;
@@ -1752,7 +1795,7 @@
 
   .riwayat-kosong-judul {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--fs-label);
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--tx);
@@ -1760,7 +1803,7 @@
 
   .riwayat-kosong-teks {
     margin: 3px 0 0;
-    font-size: 12.5px;
+    font-size: var(--fs-bantuan);
     line-height: 1.5;
     color: var(--pk);
   }
@@ -1790,7 +1833,7 @@
     background: #fff;
     border-top: 1px solid var(--bd);
     color: var(--pk);
-    font-size: 12px;
+    font-size: var(--fs-footer);
   }
 
   .footer-in {
@@ -1818,7 +1861,7 @@
 
   .footer-versi {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     padding: 2px 6px;
     border-radius: 5px;
@@ -1860,7 +1903,7 @@
 
   .footer-kbd {
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 10px;
+    font-size: var(--fs-mono);
     font-weight: 600;
     padding: 2px 6px;
     border-radius: 5px;
@@ -1955,8 +1998,8 @@
 
   .pin-judul {
     margin: 0;
-    font-size: 19px;
-    font-weight: 800;
+    font-size: var(--fs-halaman);
+    font-weight: var(--fw-halaman);
     letter-spacing: -0.03em;
     color: var(--tx);
   }
@@ -1967,7 +2010,7 @@
 
   .pin-teks {
     margin: 6px 0 0;
-    font-size: 13px;
+    font-size: var(--fs-bantuan);
     line-height: 1.55;
     color: var(--mu);
   }
@@ -2033,6 +2076,16 @@
    Desktop (≥ 640px)
    ========================================================================== */
 @media (min-width: 640px) {
+  :root {
+    --fs-halaman: 24px;
+    --fs-kartu: 20px;
+    --fs-bantuan: 13px;
+    --fs-opsi: 14px;
+    --fs-tab: 14px;
+    --fs-angka: 15px;
+    --fs-mono: 11px;
+  }
+
   .topbar-in {
     padding: 0 clamp(24px, 3vw, 72px);
     height: 66px;
@@ -2045,10 +2098,6 @@
   .intro {
     align-items: center;
     margin-bottom: 22px;
-  }
-
-  .intro h1 {
-    font-size: 24px;
   }
 
   .intro-stat {
@@ -2108,17 +2157,12 @@
   }
 
   .tab-tag {
-    font-size: 12px;
     padding: 4px 8px;
   }
 
   .tab-tag svg {
     width: 14px;
     height: 14px;
-  }
-
-  .tab-kartu b {
-    font-size: 14px;
   }
 
   .kartu-kepala {
@@ -2149,14 +2193,6 @@
     max-width: 62rem;
   }
 
-  .kepala h2 {
-    font-size: 20px;
-  }
-
-  .hint {
-    font-size: 14px;
-  }
-
   .shortcut {
     display: inline-flex;
     align-items: center;
@@ -2164,7 +2200,7 @@
     flex: 0 0 auto;
     width: fit-content;
     font-family: var(--font-mono), "JetBrains Mono", monospace;
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 500;
     color: var(--pk);
     background: #fff;
@@ -2186,8 +2222,7 @@
   }
 
   .kontrol {
-    height: 44px;
-    font-size: 14px;
+    height: var(--h-kontrol);
   }
 
   .segmen[data-opsi="4"] {
@@ -2201,15 +2236,11 @@
   .segmen-item {
     min-height: 38px;
     padding: 7px 14px;
-    font-size: 14px;
   }
 
-  .ro {
-    height: 44px;
-  }
-
+  .ro,
   .num-wrap {
-    height: 44px;
+    height: var(--h-kontrol);
   }
 
   .num-step {
@@ -2217,13 +2248,8 @@
     font-size: 20px;
   }
 
-  .num-input {
-    font-size: 15px;
-  }
-
   .btn {
     height: 44px;
-    font-size: 14px;
     padding: 0 22px;
   }
 
@@ -2297,6 +2323,28 @@
    Ponsel (< 640px)
    ========================================================================== */
 @media (max-width: 639px) {
+  /* Skala tipografi ponsel: kompak, proporsional untuk 360–430px. */
+  :root {
+    --fs-halaman: 20px;
+    --fw-halaman: 700;
+    --fs-kartu: 15px;
+    --fw-kartu: 600;
+    --fs-label: 12.5px;
+    --fw-label: 600;
+    --fs-input: 14px;
+    --fs-bantuan: 12px;
+    --fs-tombol: 14px;
+    --fw-tombol: 600;
+    --fs-opsi: 13px;
+    /* Lima tab dalam satu baris: mengecil sedikit di ponsel sempit agar
+       "Internal"/"Finishing" tetap satu baris tanpa terpotong. */
+    --fs-tab: clamp(11px, 3.1vw, 13px);
+    --fs-angka: 13px;
+    --fs-mono: 10.5px;
+    --fs-footer: 12px;
+    --h-kontrol: 42px;
+  }
+
   /* Topbar dirapatkan: chip kanan (sesi + status) tidak boleh mendesak judul. */
   .topbar-in {
     padding: 0 12px;
@@ -2320,13 +2368,13 @@
   }
 
   .intro-eyebrow {
-    font-size: 9.5px;
+    font-size: var(--fs-mono);
     letter-spacing: 0.12em;
   }
 
   .intro h1 {
     margin-top: 3px;
-    font-size: 18px;
+    font-size: var(--fs-halaman);
   }
 
   .intro p {
@@ -2349,7 +2397,7 @@
 
   .sesi-chip {
     padding: 5px 7px;
-    font-size: 10px;
+    font-size: var(--fs-mono);
     gap: 3px;
     border-radius: 7px;
   }
@@ -2378,10 +2426,19 @@
 
   .status-chip {
     padding: 5px 8px;
-    font-size: 9.5px;
+    font-size: var(--fs-mono);
     letter-spacing: 0.02em;
     min-height: 26px;
     gap: 4px;
+  }
+
+  /* Ponsel memakai nama tab pendek agar kelima kartu muat satu baris. */
+  .tab-nama-panjang {
+    display: none;
+  }
+
+  .tab-nama-pendek {
+    display: block;
   }
 
   /* Lima tab sebaris penuh (tanpa geser) seperti referensi mobile. */
@@ -2417,9 +2474,9 @@
   }
 
   .tab-kartu b {
-    font-size: 10.5px;
+    font-size: var(--fs-tab);
     line-height: 1.25;
-    -webkit-line-clamp: 2;
+    overflow-wrap: normal;
   }
 
   .tab-atas {
@@ -2430,7 +2487,7 @@
   .tab-tag {
     min-width: 0;
     gap: 2px;
-    font-size: 8px;
+    font-size: var(--fs-mono);
     padding: 2px 4px;
     border-radius: 5px;
     letter-spacing: -0.02em;
@@ -2448,8 +2505,8 @@
 
   .tab-jumlah {
     flex: 0 0 auto;
-    min-width: 12px;
-    font-size: 7.5px;
+    min-width: 14px;
+    font-size: var(--fs-mono);
     padding: 1px 3px;
     border-radius: 99px;
   }
@@ -2461,7 +2518,7 @@
 
   /* Banner alur: kalimat pengganti chip saat jalur masih kosong. */
   .alur[data-terisi="false"] .alur-hint {
-    font-size: 10.5px;
+    font-size: var(--fs-mono);
   }
 
   /* Kepala kartu lebih ringkas. */
@@ -2475,18 +2532,18 @@
   }
 
   .kepala h2 {
-    font-size: 15px;
+    font-size: var(--fs-kartu);
   }
 
   .kepala .tag {
-    font-size: 9px;
+    font-size: var(--fs-mono);
     padding: 2px 6px;
     border-radius: 6px;
   }
 
   .hint {
     margin-top: 6px;
-    font-size: 11.5px;
+    font-size: var(--fs-bantuan);
     line-height: 1.5;
   }
 
@@ -2505,11 +2562,11 @@
   }
 
   .alur-label {
-    font-size: 9px;
+    font-size: var(--fs-mono);
   }
 
   .alur-arah {
-    font-size: 11.5px;
+    font-size: var(--fs-bantuan);
   }
 
   .alur-jalur {
@@ -2519,12 +2576,12 @@
   .alur-tahap {
     height: 22px;
     padding: 0 7px;
-    font-size: 10.5px;
+    font-size: var(--fs-mono);
     border-radius: 6px;
   }
 
   .alur-catatan {
-    font-size: 10px;
+    font-size: var(--fs-mono);
   }
 
   /* Saat "Dari" belum dipilih, chip jalur kosong diganti kalimat penjelas. */
@@ -2534,7 +2591,7 @@
 
   .alur[data-terisi="false"] .alur-hint {
     display: inline;
-    font-size: 10.5px;
+    font-size: var(--fs-mono);
   }
 
   /* Form dua kolom: hanya "Ke" + "Jumlah" yang berdampingan. */
@@ -2555,26 +2612,26 @@
 
   .label {
     margin-bottom: 6px;
-    font-size: 11.5px;
+    font-size: var(--fs-label);
   }
 
-  /* Target sentuh tetap ≥44px dan font input 16px (cegah auto-zoom iOS). */
+  /* Tinggi ringkas (42px) tetapi tetap di atas target sentuh 40px. */
   .kontrol {
-    height: 44px;
-    font-size: 16px;
+    height: var(--h-kontrol);
+    font-size: var(--fs-input);
     border-radius: 10px;
     padding: 0 11px;
   }
 
   .ro {
-    height: 44px;
+    height: var(--h-kontrol);
     border-radius: 10px;
     padding: 0 9px;
     gap: 6px;
   }
 
   .ro-isi {
-    font-size: 12.5px;
+    font-size: var(--fs-input);
   }
 
   /* Kolom sempit ("Ke"): label AUTO dilepas agar teks isian tidak terpotong. */
@@ -2589,7 +2646,7 @@
 
   /* Bantuan di kolom setengah lebih kecil agar tidak mendorong baris lain. */
   .fl > [data-kolom-ponsel="1"] .bantuan {
-    font-size: 10.5px;
+    font-size: var(--fs-bantuan);
     line-height: 1.45;
     margin-top: 4px;
   }
@@ -2602,13 +2659,13 @@
 
   .segmen-item {
     min-height: 44px;
-    font-size: 12px;
+    font-size: var(--fs-opsi);
     padding: 6px 8px;
     border-radius: 8px;
   }
 
   .num-wrap {
-    height: 46px;
+    height: var(--h-kontrol);
     border-radius: 10px;
   }
 
@@ -2618,7 +2675,7 @@
   }
 
   .num-input {
-    font-size: 16px;
+    font-size: var(--fs-angka);
   }
 
   .num-cepat {
@@ -2628,7 +2685,7 @@
 
   .num-chip {
     min-height: 44px;
-    font-size: 11px;
+    font-size: var(--fs-angka);
     border-radius: 8px;
   }
 
@@ -2649,8 +2706,8 @@
   }
 
   .btn {
-    height: 46px;
-    font-size: 13.5px;
+    height: 44px;
+    font-size: var(--fs-tombol);
     border-radius: 10px;
   }
 
@@ -2680,25 +2737,25 @@
 
   .footer-kiri {
     gap: 6px;
-    font-size: 11px;
+    font-size: var(--fs-footer);
   }
 
   .footer-merek {
-    font-size: 12.5px;
+    font-size: var(--fs-footer);
   }
 
   .footer-versi {
-    font-size: 9px;
+    font-size: var(--fs-mono);
     padding: 1px 5px;
   }
 
   .footer-kanan {
     gap: 12px;
-    font-size: 11px;
+    font-size: var(--fs-footer);
   }
 
   .footer-item strong {
-    font-size: 11.5px;
+    font-size: var(--fs-footer);
   }
 
   .footer-titik {
@@ -2712,7 +2769,7 @@
   }
 
   .riwayat-jumlah {
-    font-size: 12px;
+    font-size: var(--fs-mono);
   }
 
   .riwayat-kosong {
@@ -2764,12 +2821,12 @@
     justify-content: space-between;
     gap: 8px;
     min-width: 0;
-    font-size: 13px;
+    font-size: var(--fs-opsi);
   }
 
   .riwayat-label {
     color: var(--pk);
-    font-size: 11px;
+    font-size: var(--fs-mono);
     font-weight: 650;
     flex: 0 0 auto;
   }
@@ -2799,7 +2856,7 @@
   }
 
   .peringatan-chip {
-    font-size: 11.5px;
+    font-size: var(--fs-mono);
   }
 
   /* Toast: muncul di bawah topbar agar tidak menutupi tombol aksi. */
@@ -2810,7 +2867,7 @@
     width: auto;
     max-width: none;
     transform: translateY(-8px);
-    font-size: 13px;
+    font-size: var(--fs-bantuan);
     padding: 10px 12px;
     border-radius: 12px;
   }
@@ -2821,33 +2878,41 @@
 
   .opsi {
     min-height: 44px;
-    font-size: 15px;
+    font-size: var(--fs-opsi);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   iOS Safari saja: input di bawah 16px memicu auto-zoom saat difokus.
+   Android/Chrome/desktop tetap memakai 14px (atau token komponennya).
+   -------------------------------------------------------------------------- */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea,
+  /* Kelas dengan font-size sendiri perlu ikut ditimpa agar aturan ini menang
+     atas spesifisitas kelas. */
+  .kontrol,
+  .num-input {
+    font-size: 16px;
   }
 }
 
 /* Layar sempit (≤ 400px): nama tab dipendekkan agar tidak terpotong elipsis. */
 @media (max-width: 400px) {
-  .tab-nama-panjang {
-    display: none;
-  }
-
-  .tab-nama-pendek {
-    display: inline;
-  }
-
   /* Ikon di chip tag dilepas agar "#REJECT" tetap utuh sebaris. */
   .tab-tag svg {
     display: none;
   }
 
   .tab-tag {
-    font-size: 6.5px;
+    font-size: var(--fs-mono);
     padding: 2px 3px;
   }
 
   .tab-jumlah {
-    min-width: 11px;
-    font-size: 7px;
+    min-width: 13px;
+    font-size: var(--fs-mono);
   }
 }
 

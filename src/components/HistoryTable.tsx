@@ -109,10 +109,16 @@ export default function HistoryTable({ def, items, memuat, error, onMuatUlang }:
             {items.map((it, i) => (
               <li key={`m-${it.id}-${i}`} className="riwayat-item">
                 <div className="riwayat-atas">
-                  <span className="mono text-[12px]" style={{ color: "var(--pk)" }}>
+                  <span
+                    className="mono text-[length:var(--fs-bantuan)]"
+                    style={{ color: "var(--pk)" }}
+                  >
                     {it.waktu || "—"}
                   </span>
-                  <span className="mono text-[11.5px]" style={{ color: "var(--cl)" }}>
+                  <span
+                    className="mono text-[length:var(--fs-mono)]"
+                    style={{ color: "var(--cl)" }}
+                  >
                     {it.id || "—"}
                   </span>
                 </div>
