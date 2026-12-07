@@ -26,6 +26,10 @@ process.env.GOOGLE_PRIVATE_KEY =
 process.env.SHEET_ID = "fake-sheet-id";
 process.env.APP_TIMEZONE = "Asia/Jakarta";
 process.env.GAS_WEBHOOK_URL = "https://script.google.com/macros/s/x/exec";
+process.env.GAS_AUTH_KEY_ID = "form";
+process.env.GAS_AUTH_TOKEN = "gas-secret-012345678901234567890123";
+delete process.env.CHATOPS_RELAY_URL;
+delete process.env.CHATOPS_BASE_URL;
 
 vi.mock("@/lib/auth", () => ({
   sudahLogin: () => true,
@@ -36,6 +40,8 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import { POST, GET } from "@/app/api/laporan/route";
+import { GET as masterGet } from "@/app/api/master/route";
+import { GET as stokGet } from "@/app/api/stok/route";
 
 /* -------------------------------------------------------------------------- *
  * Spreadsheet contoh dengan layout dashboard
@@ -112,25 +118,41 @@ function reqPost(body: unknown): Request {
   return new Request("http://localhost/api/laporan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ expectedTargetGeneration: "0", ...(body as object) }),
   });
 }
 
 let fetchMock: ReturnType<typeof vi.fn>;
-let dikirim: { action: string; data: Record<string, unknown> }[] = [];
+let dikirim: { auth: { keyId: string; token: string }; action: string; data: Record<string, unknown> }[] = [];
+let responsLaporan: Record<string, unknown>;
+let generasi: (worksheet: string) => string | undefined;
+let dibaca: { worksheet: string; existsOnly: boolean }[] = [];
 
 beforeEach(() => {
   h.fake = new FakeSheets(spreadsheetDashboard());
   dikirim = [];
+  dibaca = [];
+  generasi = () => "0";
+  responsLaporan = { status: "success", code: "OK", noTransaksi: "TR-INT-dari-gas", message: "ok" };
   fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-    dikirim.push(JSON.parse(String(init?.body ?? "{}")));
-    return new Response(
-      JSON.stringify({
+    const payload = JSON.parse(String(init?.body ?? "{}"));
+    expect(payload.auth).toEqual({ keyId: "form", token: "gas-secret-012345678901234567890123" });
+    if (payload.action === "READ_FORM_SHEET") {
+      const { worksheet, existsOnly } = payload.data;
+      expect(typeof worksheet).toBe("string");
+      expect(typeof existsOnly).toBe("boolean");
+      dibaca.push({ worksheet, existsOnly });
+      const sheet = h.fake.sheets.get(worksheet);
+      return new Response(JSON.stringify({
         status: "success",
-        code: "OK",
-        noTransaksi: "TR-INT-dari-gas",
-        message: "ok",
-      }),
+        detail: { targetGeneration: generasi(worksheet) },
+        exists: !!sheet,
+        ...(sheet && !existsOnly ? { values: sheet.values } : {}),
+      }), { status: 200 });
+    }
+    dikirim.push(payload);
+    return new Response(
+      JSON.stringify(responsLaporan),
       { status: 200 }
     );
   });
@@ -138,6 +160,54 @@ beforeEach(() => {
 });
 
 describe("POST /api/laporan — mode GAS", () => {
+  it("memisahkan SKU bernama sama untuk master, stok, laporan dan retry; menolak draft lama", async () => {
+    const rows = h.fake.sheets.get("DASHBOARD_STOK")!.values;
+    rows.push(["A1", "Nama Sama", "", "", "", "", "", "", "", "", "4", "0"]);
+    rows.push(["A2", "Nama Sama", "", "", "", "", "", "", "", "", "9", "0"]);
+    const master = await (await masterGet()).json();
+    expect(master.produk).toEqual(expect.arrayContaining(["Sendok Oval", "Nama Sama (A1)", "Nama Sama (A2)"]));
+    for (const [sku, jumlah] of [["A1", 4], ["A2", 9]] as const) {
+      const label = `Nama Sama (${sku})`;
+      const stok = await stokGet(new Request(`http://localhost/api/stok?produk=${encodeURIComponent(label)}&warna=MR%20DIY`));
+      expect(await stok.json()).toMatchObject({ ok: true, jumlah, targetGeneration: "0" });
+      const body = { sheet: "JUAL", pic: "Budi", idempotencyKey: `key-product-${sku}`, data: { produk: label, buyer: "MR DIY", warna: "MR DIY", jumlah: 1 } };
+      expect((await POST(reqPost(body))).status).toBe(201);
+      expect((await POST(reqPost(body))).status).toBe(201);
+      expect(dikirim.slice(-2).map((p) => p.data)).toEqual([
+        expect.objectContaining({ kodeRawBody: sku, namaProduk: "Nama Sama", expectedTargetGeneration: "0" }),
+        expect.objectContaining({ kodeRawBody: sku, namaProduk: "Nama Sama", expectedTargetGeneration: "0" }),
+      ]);
+      expect(dikirim.at(-1)!.data.noTransaksi).toBe(dikirim.at(-2)!.data.noTransaksi);
+    }
+    const count = dikirim.length;
+    const invalid = { sheet: "JUAL", pic: "Budi", idempotencyKey: "key-stale-name", data: { produk: "Nama Sama", buyer: "MR DIY", warna: "MR DIY", jumlah: 1 } };
+    expect((await POST(reqPost(invalid))).status).toBe(422);
+    expect((await stokGet(new Request("http://localhost/api/stok?produk=Nama%20Sama&warna=MR%20DIY"))).status).not.toBe(200);
+    expect(dikirim).toHaveLength(count);
+  });
+  it("menolak generasi kosong atau draft lama tanpa mutasi", async () => {
+    const body = { sheet: "INT", pic: "Budi", idempotencyKey: "key-stale", data: { produk: "Sendok Oval", arah: "Maju", dari: "Sanding", jumlah: 1 } };
+    expect((await POST(reqPost({ ...body, expectedTargetGeneration: undefined }))).status).toBe(409);
+    expect((await POST(reqPost({ ...body, expectedTargetGeneration: "lama" }))).status).toBe(409);
+    expect(dikirim).toHaveLength(0);
+  });
+
+  it("menolak hasil pembacaan master bercampur atau tanpa generasi", async () => {
+    const body = { sheet: "PRE", pic: "Budi", idempotencyKey: "key-mixed", data: { produk: "Sendok Oval", vendor: "Londo", aksi: "Terima", bahan: "Vendor", jumlah: 1 } };
+    generasi = (sheet) => sheet === "VENDOR_MASTER" ? "1" : "0";
+    expect((await POST(reqPost(body))).status).toBe(502);
+    generasi = () => undefined;
+    expect((await POST(reqPost(body))).status).toBe(502);
+    expect(dikirim).toHaveLength(0);
+  });
+
+  it("meneruskan penolakan pergantian dari GAS", async () => {
+    responsLaporan = { status: "error", code: "TARGET_CHANGED", message: "Muat ulang" };
+    const res = await POST(reqPost({ sheet: "INT", pic: "Budi", idempotencyKey: "key-switch", data: { produk: "Sendok Oval", arah: "Maju", dari: "Sanding", jumlah: 1 } }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ kode: "TARGET_CHANGED" });
+    expect(dikirim[0].data.expectedTargetGeneration).toBe("0");
+  });
   it("#INT mengirim LOG_INTERNAL, bukan append ke LOG_Internal", async () => {
     const res = await POST(
       reqPost({
@@ -154,9 +224,12 @@ describe("POST /api/laporan — mode GAS", () => {
     );
 
     expect(res.status).toBe(201);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(dikirim).toHaveLength(1);
+    expect(dibaca).toContainEqual({ worksheet: "DASHBOARD_STOK", existsOnly: false });
+    expect(dibaca).not.toContainEqual({ worksheet: "VENDOR_MASTER", existsOnly: false });
 
     const payload = dikirim[0];
+    expect(payload.auth).toEqual({ keyId: "form", token: "gas-secret-012345678901234567890123" });
     expect(payload.action).toBe("LOG_INTERNAL");
     expect(payload.data).toMatchObject({
       kodeRawBody: "RB103002",
@@ -166,13 +239,14 @@ describe("POST /api/laporan — mode GAS", () => {
       qty: 10,
       pic: "Budi",
       noTransaksi: "TR-INT-key-int-1",
+      expectedTargetGeneration: "0",
     });
 
     // Mode GAS tidak boleh menulis langsung ke worksheet.
     expect(h.fake.rowsOf("LOG_Internal")).toHaveLength(0);
   });
 
-  it("idempotency: No Transaksi yang sudah ada tidak dikirim ulang", async () => {
+  it("idempotency diperiksa GAS dan balasan duplikat diteruskan", async () => {
     h.fake.sheets.get("LOG_Internal")!.values.push([
       "05/12/2026",
       "TR-INT-key-dup-01",
@@ -184,6 +258,7 @@ describe("POST /api/laporan — mode GAS", () => {
       "Budi",
       "",
     ]);
+    responsLaporan = { status: "success", code: "OK", duplicate: true, noTransaksi: "TR-INT-key-dup-01", message: "sudah tersimpan" };
 
     const res = await POST(
       reqPost({
@@ -195,8 +270,9 @@ describe("POST /api/laporan — mode GAS", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { duplikat?: boolean }).duplikat).toBe(true);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await res.json()).toMatchObject({ duplikat: true });
+    expect(dikirim).toHaveLength(1);
+    expect(dikirim[0].data.noTransaksi).toBe("TR-INT-key-dup-01");
   });
 
   it("menolak arah Mundur dengan pesan yang jelas", async () => {
@@ -249,7 +325,8 @@ describe("POST /api/laporan — mode GAS", () => {
     });
   });
 
-  it("#JUAL melebihi stok Packing ditolak sebelum menghubungi GAS", async () => {
+  it("#JUAL melebihi stok ditolak oleh GAS sebagai sumber kebenaran", async () => {
+    responsLaporan = { status: "error", code: "INSUFFICIENT_STOCK", message: "Stok tidak cukup" };
     const res = await POST(
       reqPost({
         sheet: "JUAL",
@@ -265,7 +342,31 @@ describe("POST /api/laporan — mode GAS", () => {
     );
 
     expect(res.status).toBe(422);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(dikirim).toHaveLength(1);
+    expect(dikirim[0].action).toBe("LOG_PENJUALAN");
+  });
+
+  it("retry penjualan diteruskan meskipun saldo sudah berkurang", async () => {
+    h.fake.sheets.get("DASHBOARD_STOK")!.values[1][11] = "0";
+    responsLaporan = { status: "success", code: "OK", duplicate: true, noTransaksi: "TR-JUAL-key-retry", message: "sudah tersimpan" };
+    const res = await POST(reqPost({
+      sheet: "JUAL", pic: "Budi", idempotencyKey: "key-retry",
+      data: { produk: "Sendok Oval", buyer: "MR DIY", warna: "Pendopo", jumlah: 2 },
+    }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ duplikat: true });
+    expect(dikirim).toHaveLength(1);
+    expect(dikirim[0].data.noTransaksi).toBe("TR-JUAL-key-retry");
+  });
+
+  it("tidak menganggap ID yang sama dengan data berbeda sebagai sukses", async () => {
+    responsLaporan = { status: "error", code: "IDEMPOTENCY_CONFLICT", message: "ID sudah dipakai untuk data berbeda" };
+    const res = await POST(reqPost({
+      sheet: "INT", pic: "Budi", idempotencyKey: "key-conflict",
+      data: { produk: "Sendok Oval", arah: "Maju", dari: "Sanding", jumlah: 9 },
+    }));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ kode: "IDEMPOTENCY_CONFLICT" });
   });
 
   it("#PRE mengirim vendor dan aksi yang dikenal GAS", async () => {
@@ -279,6 +380,7 @@ describe("POST /api/laporan — mode GAS", () => {
     );
 
     expect(res.status).toBe(201);
+    expect(dibaca).toContainEqual({ worksheet: "VENDOR_MASTER", existsOnly: false });
     const payload = dikirim[0];
     expect(payload.action).toBe("LOG_PRE_FINISHING");
     expect(payload.data).toMatchObject({

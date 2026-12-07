@@ -105,6 +105,12 @@ const STATUS_GAGAL: Record<string, number> = {
   EXCESSIVE_RETURN: 422,
   NEGATIVE_QUANTITY: 422,
   UNSUPPORTED_BACKWARD: 422,
+  IDEMPOTENCY_CONFLICT: 502,
+  TARGET_CHANGED: 409,
+  PENDING_UNKNOWN: 503,
+  UNAUTHORIZED: 502,
+  FORBIDDEN: 502,
+  LEDGER_NOT_FOUND: 502,
   LOCK_TIMEOUT: 502,
   SYSTEM_ERROR: 502,
   SHEET_NOT_FOUND: 502,
@@ -148,6 +154,7 @@ export async function panggilGas(
   const headers: Record<string, string> = {
     "Content-Type": relay ? "application/json" : "text/plain;charset=utf-8",
   };
+  let auth: { keyId: string; token: string } | undefined;
   if (relay) {
     const token = (process.env.CHATOPS_TOKEN ?? "").trim();
     if (!token) {
@@ -156,6 +163,13 @@ export async function panggilGas(
       );
     }
     headers["X-Kwas-Token"] = token;
+  } else {
+    const keyId = (process.env.GAS_AUTH_KEY_ID ?? "").trim();
+    const token = (process.env.GAS_AUTH_TOKEN ?? "").trim();
+    if (keyId !== "form" || token.length < 32) {
+      throw new GasConfigError("GAS_AUTH_KEY_ID harus form dan GAS_AUTH_TOKEN minimal 32 karakter untuk GAS langsung.");
+    }
+    auth = { keyId, token };
   }
 
   const batasMs = Number(process.env.GAS_TIMEOUT_MS) || 30_000;
@@ -166,7 +180,7 @@ export async function panggilGas(
     const res = await fetch(url, {
       method: "POST",
       headers,
-      body: JSON.stringify({ action, data }),
+      body: JSON.stringify(relay ? { action, data } : { auth, action, data }),
       redirect: "follow",
       cache: "no-store",
       signal: kontrol.signal,
@@ -183,22 +197,25 @@ export async function panggilGas(
     try {
       json = JSON.parse(teks);
     } catch {
-      const cuplikan = teks.replace(/\s+/g, " ").trim().slice(0, 140);
       throw new GasError(
-        `${label} mengembalikan respons bukan JSON (HTTP ${res.status}). ` +
-          (relay
-            ? "Pastikan server smart-chatops hidup dan token benar. "
-            : "Periksa GAS_WEBHOOK_URL dan pastikan deployment /exec sudah versi terbaru. ") +
-          `Cuplikan: ${cuplikan}`,
+        `${label} mengembalikan respons bukan JSON (HTTP ${res.status}).`,
         "INVALID_RESPONSE",
         502
       );
     }
 
     if (json.status !== "success") {
-      const kode = String(json.code ?? "GAS_ERROR");
+      const upstreamCode = String(json.code ?? "GAS_ERROR");
+      const kode = Object.prototype.hasOwnProperty.call(STATUS_GAGAL, upstreamCode)
+        ? upstreamCode
+        : "GAS_ERROR";
+      let pesan = String(json.message ?? `${label} menolak permintaan.`);
+      for (const secret of [auth?.token, process.env.GAS_AUTH_TOKEN, process.env.CHATOPS_TOKEN]) {
+        if (secret) pesan = pesan.split(secret).join("[REDACTED]");
+      }
+      pesan = pesan.replace(/https?:\/\/\S+/gi, "[REDACTED]");
       throw new GasError(
-        String(json.message ?? `${label} menolak permintaan.`),
+        pesan,
         kode,
         STATUS_GAGAL[kode] ?? 502
       );
@@ -219,7 +236,7 @@ export async function panggilGas(
       );
     }
     throw new GasError(
-      `Gagal menghubungi ${label}: ${(err as Error).message}`,
+      `Gagal menghubungi ${label}.`,
       "NETWORK",
       502
     );
@@ -290,6 +307,7 @@ export interface MetaGas {
   sku: string;
   namaProduk: string;
   pic: string;
+  expectedTargetGeneration?: string;
 }
 
 export interface PermintaanGas {
@@ -308,6 +326,7 @@ export function payloadGas(
     kodeRawBody: meta.sku,
     namaProduk: meta.namaProduk,
     pic: meta.pic,
+    ...(meta.expectedTargetGeneration === undefined ? {} : { expectedTargetGeneration: meta.expectedTargetGeneration }),
   };
 
   switch (def.key) {

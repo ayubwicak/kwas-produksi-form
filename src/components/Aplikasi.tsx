@@ -11,10 +11,12 @@ import {
 } from "@/config/sheets";
 import { validasiLaporan, type FieldErrors } from "@/lib/validation";
 import { DURASI_DRAFT_MS, formatSisa, sisaDraftMs } from "@/lib/draft";
+import { bacaTransaksi, kirimTransaksi, siapkanTransaksi, type TransaksiTertunda } from "@/lib/retry-laporan";
 import DynamicForm, { type NilaiForm } from "@/components/DynamicForm";
 import HistoryTable from "@/components/HistoryTable";
 import TabBar from "@/components/TabBar";
 import Header from "@/components/Header";
+import PinGate from "@/components/PinGate";
 import Toast, { type ToastData, type ToastJenis } from "@/components/Toast";
 
 type StatusKoneksi = "memuat" | "terhubung" | "gagal";
@@ -31,6 +33,7 @@ interface MasterState {
   vendor: DaftarVendor;
   status: StatusKoneksi;
   pesan?: string;
+  targetGeneration?: string | null;
 }
 
 interface RiwayatState {
@@ -51,6 +54,7 @@ interface StokState {
   memuat: boolean;
   jumlah?: number;
   adaBarisTanpaWarna?: boolean;
+  targetGeneration?: string;
   error?: string;
 }
 
@@ -108,6 +112,7 @@ function bacaPicTersimpan(): string {
 interface MasterCache {
   produk: string[];
   vendor: DaftarVendor;
+  targetGeneration?: string | null;
 }
 
 /** Cache master agar combobox sudah berisi pilihan pada paint pertama. */
@@ -121,7 +126,7 @@ function bacaMasterCache(): MasterCache | null {
     if (!Array.isArray(json.vendor.pre) || !Array.isArray(json.vendor.fin)) {
       return null;
     }
-    return { produk: json.produk, vendor: json.vendor };
+    return { produk: json.produk, vendor: json.vendor, targetGeneration: json.targetGeneration };
   } catch {
     return null;
   }
@@ -152,6 +157,13 @@ export default function Aplikasi() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [sedangKirim, setSedangKirim] = useState(false);
   const [toast, setToast] = useState<ToastData | null>(null);
+  // undefined = storage belum diperiksa; null = tidak ada transaksi tertunda.
+  const [tertunda, setTertunda] = useState<TransaksiTertunda | null | undefined>(undefined);
+  const [storageGagal, setStorageGagal] = useState(false);
+  const [perluLogin, setPerluLogin] = useState(false);
+  const terkunciRef = useRef(true);
+  const mengirimRef = useRef(false);
+  const generasiDraft = useRef<Partial<Record<SheetKey, string | null>>>({});
 
   const [master, setMaster] = useState<MasterState>({
     produk: [],
@@ -205,27 +217,44 @@ export default function Aplikasi() {
   // Layout effect berjalan sebelum browser melukis, jadi PIC dan cache master
   // sudah terpasang pada frame pertama — tidak ada kedipan "kosong" sekalipun.
   useIsomorphicLayoutEffect(() => {
+    let transaksi: TransaksiTertunda | null = null;
+    try {
+      transaksi = bacaTransaksi(window.localStorage);
+      setTertunda(transaksi);
+      terkunciRef.current = transaksi !== null;
+      if (transaksi) setSheetAktif(transaksi.sheet);
+    } catch {
+      setStorageGagal(true);
+    }
     const pic = bacaPicTersimpan();
     setNilai((n) => {
       const out = { ...n };
-      for (const key of TAB_ORDER) out[key] = { ...out[key], pic };
+      for (const key of TAB_ORDER) {
+        out[key] = transaksi && key === transaksi.sheet ? transaksi.nilai : { ...out[key], pic };
+      }
       return out;
     });
 
     const cache = bacaMasterCache();
-    if (cache) setMaster({ ...cache, status: "terhubung" });
+    if (cache) setMaster({ ...cache, status: "memuat" });
   }, []);
+
 
   const muatMaster = useCallback(async () => {
     setMaster((m) => ({ ...m, status: "memuat", pesan: undefined }));
     try {
       const res = await fetch("/api/master", { cache: "no-store" });
+      if (res.status === 401) {
+        setPerluLogin(true);
+        return;
+      }
       const json = (await res.json()) as {
         ok?: boolean;
         produk?: string[];
         vendorPre?: string[];
         vendorFin?: string[];
         pesan?: string;
+        targetGeneration?: string | null;
       };
       if (!res.ok || !json.ok) {
         setMaster({
@@ -236,9 +265,14 @@ export default function Aplikasi() {
         });
         return;
       }
+      if (json.targetGeneration !== null && (typeof json.targetGeneration !== "string" || !json.targetGeneration)) {
+        setMaster({ produk: [], vendor: { pre: [], fin: [] }, status: "gagal", pesan: "Generasi spreadsheet tidak diketahui. Muat ulang halaman." });
+        return;
+      }
       const data = {
         produk: json.produk ?? [],
         vendor: { pre: json.vendorPre ?? [], fin: json.vendorFin ?? [] },
+        targetGeneration: json.targetGeneration,
       };
       setMaster({ ...data, status: "terhubung" });
       simpanMasterCache(data);
@@ -262,6 +296,10 @@ export default function Aplikasi() {
       const res = await fetch(`/api/laporan?sheet=${key}&limit=8`, {
         cache: "no-store",
       });
+      if (res.status === 401) {
+        setPerluLogin(true);
+        return;
+      }
       const json = (await res.json()) as {
         ok?: boolean;
         items?: RiwayatBaris[];
@@ -348,10 +386,15 @@ export default function Aplikasi() {
           `/api/stok?produk=${encodeURIComponent(produk)}&warna=${encodeURIComponent(warna)}`,
           { cache: "no-store" }
         );
+        if (res.status === 401) {
+          if (!batal) setPerluLogin(true);
+          return;
+        }
         const json = (await res.json()) as {
           ok?: boolean;
           jumlah?: number;
           adaBarisTanpaWarna?: boolean;
+          targetGeneration?: string;
           pesan?: string;
         };
         if (batal) return;
@@ -359,10 +402,15 @@ export default function Aplikasi() {
           setStok({ memuat: false, error: json.pesan ?? "Stok tidak dapat dibaca." });
           return;
         }
+        if (json.targetGeneration !== undefined && json.targetGeneration !== generasiDraft.current.JUAL) {
+          setStok({ memuat: false, targetGeneration: json.targetGeneration, error: "Target spreadsheet berubah. Muat ulang halaman." });
+          return;
+        }
         setStok({
           memuat: false,
           jumlah: json.jumlah ?? 0,
           adaBarisTanpaWarna: json.adaBarisTanpaWarna ?? false,
+          targetGeneration: json.targetGeneration,
         });
       } catch {
         if (!batal) setStok({ memuat: false, error: "Stok tidak dapat dibaca." });
@@ -377,16 +425,31 @@ export default function Aplikasi() {
 
   const ubahNilai = useCallback(
     (key: string, value: string) => {
+      if (terkunciRef.current || mengirimRef.current) return;
+      if (key !== "pic") {
+        if (master.status !== "terhubung") {
+          tampilToast("gagal", "Data master belum siap. Muat ulang halaman.");
+          return;
+        }
+        if (!(sheetAktif in generasiDraft.current)) generasiDraft.current[sheetAktif] = master.targetGeneration ?? null;
+      }
       // Setiap perubahan menandai draft masih aktif (timer 5 menit di-reset).
       aktivitasRef.current = Date.now();
       setSisaDraft(DURASI_DRAFT_MS);
+      if (key === "pic") {
+        try {
+          window.localStorage.setItem(KUNCI_PIC, value.trim());
+        } catch {
+          // Penyimpanan perangkat hanya optimasi; form tetap dapat digunakan.
+        }
+      }
       setNilai((n) => {
         const baru: NilaiForm = { ...n[sheetAktif], [key]: value };
 
         // PIC selalu diingat: perubahan di satu tab ikut ke tab lain dan
         // tetap ada setelah form dikosongkan atau laporan disimpan.
         if (key === "pic") {
-          window.localStorage.setItem(KUNCI_PIC, value.trim());
+          // PIC tetap disinkronkan antar-tab meskipun penyimpanan perangkat gagal.
           const out: Record<SheetKey, NilaiForm> = { ...n, [sheetAktif]: baru };
           for (const k of TAB_ORDER) {
             if (k !== sheetAktif) out[k] = { ...n[k], pic: value };
@@ -412,14 +475,14 @@ export default function Aplikasi() {
         return next;
       });
     },
-    [sheetAktif, master.vendor]
+    [sheetAktif, master.vendor, master.status, master.targetGeneration, tampilToast]
   );
 
   // Timer draft: hitung mundur 5 menit sejak perubahan terakhir. Bila habis,
   // isian di SEMUA tab (kecuali PIC) dikosongkan otomatis supaya data lama
   // tidak ikut tersimpan. Timer berhenti saat tidak ada draft atau saat kirim.
   useEffect(() => {
-    if (sedangKirim || !adaDraft) {
+    if (sedangKirim || tertunda || storageGagal || perluLogin || !adaDraft) {
       setSisaDraft(DURASI_DRAFT_MS);
       return;
     }
@@ -428,6 +491,7 @@ export default function Aplikasi() {
       const sisa = sisaDraftMs(aktivitasRef.current, Date.now());
       setSisaDraft(sisa);
       if (sisa > 0) return;
+      if (terkunciRef.current || mengirimRef.current) return;
 
       // Kedaluwarsa: kosongkan draft semua tab, PIC tetap.
       window.clearInterval(detak);
@@ -440,13 +504,14 @@ export default function Aplikasi() {
       });
       setErrors({});
       for (const key of TAB_ORDER) kunciRef.current[key] = kunciBaru();
+      generasiDraft.current = {};
       aktivitasRef.current = Date.now();
       setSisaDraft(DURASI_DRAFT_MS);
       tampilToast("info", "Draft dikosongkan otomatis setelah 5 menit tanpa aktivitas.");
     }, 1000);
 
     return () => window.clearInterval(detak);
-  }, [adaDraft, sedangKirim, tampilToast]);
+  }, [adaDraft, sedangKirim, tertunda, storageGagal, perluLogin, tampilToast]);
 
   // Pintasan Ctrl/Cmd + Enter untuk menyimpan (sama seperti chip di header form).
   useEffect(() => {
@@ -461,95 +526,144 @@ export default function Aplikasi() {
 
   /** Kosongkan isian sheet aktif, tetapi PIC tetap terisi. */
   function kosongkan() {
+    if (terkunciRef.current || mengirimRef.current) return;
     const picSekarang = nilai[sheetAktif].pic ?? "";
     setNilai((n) => ({ ...n, [sheetAktif]: nilaiAwalSheet(sheetAktif, picSekarang) }));
     setErrors({});
     kunciRef.current[sheetAktif] = kunciBaru();
+    delete generasiDraft.current[sheetAktif];
   }
 
   async function simpan() {
-    if (sedangKirim) return;
-
-    // --- Validasi client dengan skema yang sama seperti server ------------
-    const hasil = validasiLaporan(def, nilaiAktif, {
-      master: {
-        produk: master.produk,
-        pre: master.vendor.pre,
-        fin: master.vendor.fin,
-      },
-      // Untuk #JUAL, sertakan stok agar ditolak lebih awal (server tetap cek).
-      stok:
-        def.cekStokSiapPacking &&
-        stok.jumlah !== undefined &&
-        stok.adaBarisTanpaWarna !== undefined
-          ? { jumlah: stok.jumlah, adaBarisTanpaWarna: stok.adaBarisTanpaWarna }
-          : undefined,
-    });
-    if (!hasil.ok) {
-      setErrors(hasil.errors);
-      const pertama = Object.keys(hasil.errors)[0];
-      if (pertama) fokusField(pertama);
-      tampilToast("gagal", "Lengkapi isian yang bertanda merah.");
-      return;
-    }
-    setErrors({});
-
-    // --- Kirim. Data form TIDAK dikosongkan bila gagal -------------------
+    if (mengirimRef.current || storageGagal || tertunda === undefined) return;
+    mengirimRef.current = true;
     setSedangKirim(true);
-    try {
-      const res = await fetch("/api/laporan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+
+    let transaksi = tertunda;
+    const pernahTidakPasti = transaksi !== null;
+    if (!transaksi) {
+      if (master.status !== "terhubung" || !(sheetAktif in generasiDraft.current) ||
+          generasiDraft.current[sheetAktif] !== master.targetGeneration) {
+        tampilToast("gagal", "Target spreadsheet berubah atau tidak diketahui. Muat ulang halaman.");
+        mengirimRef.current = false;
+        setSedangKirim(false);
+        return;
+      }
+      if (def.key === "JUAL" && (stok.memuat || stok.error)) {
+        tampilToast("gagal", stok.error ?? "Tunggu pembacaan stok selesai.");
+        mengirimRef.current = false;
+        setSedangKirim(false);
+        return;
+      }
+      if (def.key === "JUAL" && stok.targetGeneration !== undefined &&
+          stok.targetGeneration !== generasiDraft.current.JUAL) {
+        tampilToast("gagal", "Target spreadsheet berubah. Muat ulang halaman.");
+        mengirimRef.current = false;
+        setSedangKirim(false);
+        return;
+      }
+      const hasil = validasiLaporan(def, nilaiAktif, {
+        master: { produk: master.produk, pre: master.vendor.pre, fin: master.vendor.fin },
+        stok:
+          def.cekStokSiapPacking &&
+          stok.jumlah !== undefined &&
+          stok.adaBarisTanpaWarna !== undefined
+            ? { jumlah: stok.jumlah, adaBarisTanpaWarna: stok.adaBarisTanpaWarna }
+            : undefined,
+      });
+      if (!hasil.ok) {
+        setErrors(hasil.errors);
+        const pertama = Object.keys(hasil.errors)[0];
+        if (pertama) fokusField(pertama);
+        tampilToast("gagal", "Lengkapi isian yang bertanda merah.");
+        mengirimRef.current = false;
+        setSedangKirim(false);
+        return;
+      }
+      transaksi = {
+        sheet: sheetAktif,
+        nilai: { ...nilaiAktif },
         body: JSON.stringify({
           sheet: sheetAktif,
           data: hasil.data,
           pic: String(hasil.data.pic ?? ""),
           idempotencyKey: kunciRef.current[sheetAktif],
+          ...(generasiDraft.current[sheetAktif] === null ? {} : { expectedTargetGeneration: generasiDraft.current[sheetAktif] }),
         }),
-      });
-
-      const json = (await res.json()) as {
-        ok?: boolean;
-        id?: string;
-        duplikat?: boolean;
-        pesan?: string;
-        errors?: FieldErrors;
       };
+      try {
+        await siapkanTransaksi(window.localStorage, transaksi);
+      } catch (error) {
+        // Penyimpanan mungkin berhasil sebagian; jangan kirim atau ubah draft.
+        terkunciRef.current = true;
+        setStorageGagal(true);
+        tampilToast("gagal", error instanceof Error ? error.message : "Penyimpanan perangkat tidak tersedia. Laporan tidak dikirim; muat ulang.");
+        mengirimRef.current = false;
+        setSedangKirim(false);
+        return;
+      }
+      terkunciRef.current = true;
+      setTertunda(transaksi);
+    }
 
-      if (!res.ok || !json.ok) {
+    // Status pengiriman sudah dikunci sebelum menunggu Web Locks.
+    setErrors({});
+    try {
+      const { status, statusHttp, json } = await kirimTransaksi(window.localStorage, transaksi, pernahTidakPasti);
+      if (statusHttp === 401) {
+        if (status === "ditolak") {
+          terkunciRef.current = false;
+          setTertunda(null);
+        }
+        setPerluLogin(true);
+        return;
+      }
+      if (status === "tidak-pasti") {
+        tampilToast("gagal", json.kode === "TARGET_CHANGED"
+          ? "Target spreadsheet berubah. Hasil laporan sebelumnya belum pasti; hubungi admin untuk memeriksa laporan, jangan buat ulang."
+          : "Hasil penyimpanan belum pasti. Jangan buat ulang laporan; coba simpan lagi.");
+        return;
+      }
+
+      terkunciRef.current = false;
+      setTertunda(null);
+      if (status === "ditolak") {
         if (json.errors) {
           setErrors(json.errors);
           const pertama = Object.keys(json.errors)[0];
           if (pertama) fokusField(pertama);
         }
-        tampilToast(
-          "gagal",
-          json.pesan ?? "Laporan gagal disimpan. Data Anda masih ada — silakan coba lagi."
-        );
-        return; // form tetap terisi
+        tampilToast("gagal", json.pesan ?? "Laporan ditolak. Periksa isian dan coba lagi.");
+        return;
       }
 
-      // --- Sukses: kosongkan form (PIC tetap), kunci baru, segarkan riwayat
-      const picSekarang = String(hasil.data.pic ?? "");
-      setNilai((n) => ({ ...n, [sheetAktif]: nilaiAwalSheet(sheetAktif, picSekarang) }));
-      setErrors({});
-      kunciRef.current[sheetAktif] = kunciBaru();
-      tampilToast(
-        "sukses",
-        json.duplikat ? "Laporan ini sudah tersimpan sebelumnya." : "Laporan tersimpan"
-      );
-      void muatRiwayat(sheetAktif);
-    } catch {
-      tampilToast(
-        "gagal",
-        "Koneksi gagal saat menyimpan. Data Anda masih ada — tekan Simpan untuk mencoba lagi."
-      );
+      const picSekarang = transaksi.nilai.pic ?? "";
+      setNilai((n) => ({ ...n, [transaksi.sheet]: nilaiAwalSheet(transaksi.sheet, picSekarang) }));
+      kunciRef.current[transaksi.sheet] = kunciBaru();
+      delete generasiDraft.current[transaksi.sheet];
+      tampilToast("sukses", json.duplikat ? "Laporan ini sudah tersimpan sebelumnya." : "Laporan tersimpan");
+      void muatRiwayat(transaksi.sheet);
+    } catch (error) {
+      tampilToast("gagal", error instanceof Error && error.message.includes("Koordinasi antar tab")
+        ? error.message
+        : "Hasil penyimpanan belum pasti atau penyimpanan perangkat tidak tersedia. Jangan buat ulang laporan; coba simpan lagi.");
     } finally {
+      aktivitasRef.current = Date.now();
+      mengirimRef.current = false;
       setSedangKirim(false);
     }
   }
 
   /* ------------------------------------------------------------------- render */
+  if (perluLogin) {
+    return <PinGate onSukses={() => {
+      aktivitasRef.current = Date.now();
+      setPerluLogin(false);
+      void muatMaster();
+      void muatRiwayat(sheetAktif);
+    }} />;
+  }
+
 
   return (
     // data-sheet memasang pasangan warna --c / --cl milik tab aktif, sehingga
@@ -570,7 +684,7 @@ export default function Aplikasi() {
           />
         )}
 
-        <TabBar aktif={sheetAktif} onPilih={setSheetAktif} hariIni={hariIni} />
+        <TabBar aktif={sheetAktif} onPilih={(key) => { if (!terkunciRef.current && !mengirimRef.current) setSheetAktif(key); }} hariIni={hariIni} />
 
         <div id={`panel-${sheetAktif}`} role="tabpanel" aria-labelledby={`tab-${sheetAktif}`}>
           <section className="kartu kartu-form">
@@ -581,7 +695,7 @@ export default function Aplikasi() {
                   <h2>{def.judul}</h2>
                 </div>
 
-                {draftAktif && !sedangKirim && (
+                {draftAktif && !sedangKirim && !tertunda && !storageGagal && (
                   <span
                     className="draft-chip mono"
                     data-mendesak={sisaDraft <= 60_000 ? "true" : undefined}
@@ -602,6 +716,14 @@ export default function Aplikasi() {
               </span>
             </div>
 
+            {(tertunda || storageGagal) && (
+              <p role="alert" className="hint">
+                {storageGagal
+                  ? "Penyimpanan perangkat tidak dapat diperiksa. Jangan buat ulang laporan; pulihkan penyimpanan dan muat ulang."
+                  : "Hasil penyimpanan belum pasti. Isian dikunci; coba simpan lagi dengan transaksi yang sama."}
+              </p>
+            )}
+
             <div className="kartu-isi">
               <DynamicForm
                 def={def}
@@ -610,8 +732,10 @@ export default function Aplikasi() {
                 produk={master.produk}
                 vendor={master.vendor}
                 sedangKirim={sedangKirim}
+                terkunci={Boolean(tertunda) || storageGagal || tertunda === undefined}
+                simpanTerkunci={storageGagal || tertunda === undefined}
                 onUbah={ubahNilai}
-                onSubmit={() => void simpan()}
+                onSubmit={() => { if (!storageGagal) void simpan(); }}
                 onKosongkan={kosongkan}
               />
             </div>

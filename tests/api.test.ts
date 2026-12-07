@@ -249,6 +249,38 @@ describe("POST /api/laporan — menyimpan ke worksheet yang benar", () => {
  * ========================================================================== */
 
 describe("POST /api/laporan — idempotency", () => {
+  it("menolak seluruh penulisan mode lama di produksi tanpa mengubah Sheets", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("CHATOPS_RELAY_URL", "");
+    vi.stubEnv("CHATOPS_BASE_URL", "");
+    vi.stubEnv("GAS_WEBHOOK_URL", "");
+    try {
+      for (const sheet of ["INT", "PRE", "FIN", "REJECT", "JUAL"]) {
+        const response = await POST(reqPost({ sheet, idempotencyKey: "key-produksi-123", data: {} }));
+        expect(response.status, sheet).toBe(403);
+        expect((await response.json()).kode).toBe("MODE_LAMA_DINONAKTIFKAN");
+      }
+      expect(h.fake.appends).toHaveLength(0);
+      expect(h.fake.sheets.has("LOG_Reject")).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("menolak penyimpanan bila header idempotency tidak tersedia", async () => {
+    const header = h.fake.sheets.get("LOG_Internal")!.values[0];
+    header.splice(header.indexOf("Idempotency Key"), 1);
+    const response = await POST(reqPost({
+      sheet: "INT",
+      pic: "Budi",
+      idempotencyKey: "key-header-hilang",
+      data: { produk: "Sendok Oval", dari: "Sanding", jumlah: 10 },
+    }));
+    expect(response.status).toBe(500);
+    expect((await response.json()).pesan).toContain("Header worksheet");
+    expect(h.fake.rowsOf("LOG_Internal")).toHaveLength(0);
+  });
+
   it("klik ganda dengan key sama hanya membuat satu baris", async () => {
     const body = {
       sheet: "INT",

@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { bacaMaster, SheetsAccessError, SheetsConfigError } from "@/lib/google";
 import { sudahLogin } from "@/lib/auth";
+import { gasAktif } from "@/lib/gas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,16 +22,16 @@ let cache: { data: Awaited<ReturnType<typeof bacaMaster>>; waktu: number } | nul
 const TTL_MS = 30_000;
 
 export async function GET() {
-  if (!sudahLogin()) {
+  if (!(await sudahLogin())) {
     return NextResponse.json(
-      { ok: false, pesan: "Sesi berakhir. Masukkan PIN kembali." },
+      { ok: false, pesan: "Sesi berakhir. Masukkan sandi kembali." },
       { status: 401 }
     );
   }
 
   try {
     const sekarang = Date.now();
-    if (!cache || sekarang - cache.waktu > TTL_MS) {
+    if (gasAktif() || !cache || sekarang - cache.waktu > TTL_MS) {
       cache = { data: await bacaMaster(), waktu: sekarang };
     }
 
@@ -39,6 +40,7 @@ export async function GET() {
       produk: cache.data.produk,
       vendorPre: cache.data.vendorPre,
       vendorFin: cache.data.vendorFin,
+      targetGeneration: cache.data.targetGeneration ?? null,
     });
   } catch (err) {
     const pesan =

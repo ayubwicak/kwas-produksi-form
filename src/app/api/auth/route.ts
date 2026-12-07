@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   return NextResponse.json({
     aktif: authDiaktifkan(),
-    login: sudahLogin(),
+    login: await sudahLogin(),
   });
 }
 
@@ -34,25 +34,25 @@ export async function POST(req: Request) {
   }
 
   if ((body as { keluar?: boolean })?.keluar === true) {
-    hapusSesi();
+    await hapusSesi();
     return NextResponse.json({ ok: true });
   }
 
   const parsed = skemaPin.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, pesan: "PIN wajib diisi." },
+      { ok: false, pesan: "Sandi wajib diisi." },
       { status: 400 }
     );
   }
 
   if (!pinBenar(parsed.data.pin)) {
     return NextResponse.json(
-      { ok: false, pesan: "PIN salah. Coba lagi." },
+      { ok: false, pesan: "Sandi salah. Coba lagi." },
       { status: 401 }
     );
   }
 
-  buatSesi();
+  await buatSesi();
   return NextResponse.json({ ok: true });
 }

@@ -10,7 +10,7 @@ import {
   type FieldDef,
   type SheetDef,
 } from "@/config/sheets";
-import type { FieldErrors } from "@/lib/validation";
+import { parseJumlah, type FieldErrors } from "@/lib/validation";
 
 export type NilaiForm = Record<string, string>;
 
@@ -21,6 +21,8 @@ interface Props {
   produk: string[];
   vendor: DaftarVendor;
   sedangKirim: boolean;
+  terkunci?: boolean;
+  simpanTerkunci?: boolean;
   onUbah: (key: string, value: string) => void;
   onSubmit: () => void;
   onKosongkan: () => void;
@@ -37,6 +39,8 @@ export default function DynamicForm({
   produk,
   vendor,
   sedangKirim,
+  terkunci = false,
+  simpanTerkunci = false,
   onUbah,
   onSubmit,
   onKosongkan,
@@ -116,7 +120,7 @@ export default function DynamicForm({
               error={errors[field.key]}
               produk={produk}
               vendor={vendor}
-              disabled={sedangKirim}
+              disabled={sedangKirim || terkunci}
               onUbah={onUbah}
             />
           </div>
@@ -128,12 +132,12 @@ export default function DynamicForm({
           type="button"
           className="btn btn-kedua"
           onClick={onKosongkan}
-          disabled={sedangKirim}
+          disabled={sedangKirim || terkunci}
         >
           Kosongkan
         </button>
 
-        <button type="submit" className="btn btn-utama btn-lebar" disabled={sedangKirim}>
+        <button type="submit" className="btn btn-utama btn-lebar" disabled={sedangKirim || simpanTerkunci}>
           {sedangKirim ? (
             <>
               <Pemutar />
@@ -142,7 +146,7 @@ export default function DynamicForm({
           ) : (
             <>
               <IkonCentangBesar />
-              Simpan laporan
+              {terkunci ? "Coba simpan lagi" : "Simpan laporan"}
             </>
           )}
         </button>
@@ -372,7 +376,7 @@ function IsianField({
 
   /* ---- Angka: stepper + chip cepat ---- */
   if (field.type === "angka") {
-    const angka = Number(nilai[field.key] ?? "") || 0;
+    const angka = parseJumlah(nilai[field.key] ?? "") || 0;
     const ubah = (n: number) => {
       const next = Math.max(0, n);
       onUbah(field.key, next > 0 ? String(next) : "");
