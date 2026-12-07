@@ -1,0 +1,14 @@
+.git
+.github
+.next
+node_modules
+.env
+.env.*
+docs
+tests
+gas
+scripts
+*.tsbuildinfo
+next-env.d.ts
+Dockerfile
+compose.yaml
