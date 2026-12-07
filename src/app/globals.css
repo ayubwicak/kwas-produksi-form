@@ -841,10 +841,18 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* Segmented di kolom setengah lebar (mis. "Ke" saat Mundur): 4 tombol tidak
-     cukup lebar untuk satu baris, jadi selalu grid 2x2 agar label
-     "PreFinishing"/"SiapPacking" tidak terpotong. */
-  [data-kolom="1"] .segmen[data-opsi="3"],
+  /* Tiga pilihan mengisi satu baris bila cukup lebar; pada layar sempit
+     pilihan terakhir melebar agar tidak menyisakan ruang kosong. */
+  [data-kolom="1"] .segmen[data-opsi="3"] {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  [data-kolom="1"] .segmen[data-opsi="3"] .segmen-item {
+    flex: 1 1 100px;
+  }
+
+  /* Empat pilihan tetap dua kolom agar label panjang tidak terpotong. */
   [data-kolom="1"] .segmen[data-opsi="4"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2047,7 +2055,7 @@
 
   .sesi-chip {
     padding: 5px 7px;
-    font-size: 10px;
+    font-size: 11px;
     gap: 3px;
     border-radius: 7px;
   }
@@ -2076,7 +2084,7 @@
 
   .status-chip {
     padding: 5px 8px;
-    font-size: 9.5px;
+    font-size: 10.5px;
     letter-spacing: 0.02em;
     min-height: 26px;
     gap: 4px;
@@ -2101,7 +2109,7 @@
   }
 
   .tab-kartu b {
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.25;
     -webkit-line-clamp: 2;
   }
@@ -2114,7 +2122,7 @@
   .tab-tag {
     min-width: 0;
     gap: 2px;
-    font-size: 7px;
+    font-size: 9px;
     padding: 2px 3px;
     border-radius: 5px;
     letter-spacing: -0.02em;
@@ -2133,7 +2141,7 @@
   .tab-jumlah {
     flex: 0 0 auto;
     min-width: 12px;
-    font-size: 7.5px;
+    font-size: 9px;
     padding: 1px 3px;
     border-radius: 99px;
   }
@@ -2145,7 +2153,7 @@
 
   /* Banner alur: kalimat pengganti chip saat jalur masih kosong. */
   .alur[data-terisi="false"] .alur-hint {
-    font-size: 10.5px;
+    font-size: 12px;
   }
 
   /* Kepala kartu lebih ringkas. */
@@ -2159,18 +2167,18 @@
   }
 
   .kepala h2 {
-    font-size: 15px;
+    font-size: 17px;
   }
 
   .kepala .tag {
-    font-size: 9px;
+    font-size: 10px;
     padding: 2px 6px;
     border-radius: 6px;
   }
 
   .hint {
     margin-top: 6px;
-    font-size: 11.5px;
+    font-size: 13px;
     line-height: 1.5;
   }
 
@@ -2198,11 +2206,11 @@
   }
 
   .alur-label {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .alur-arah {
-    font-size: 11.5px;
+    font-size: 12.5px;
   }
 
   .alur-jalur {
@@ -2212,12 +2220,12 @@
   .alur-tahap {
     height: 22px;
     padding: 0 7px;
-    font-size: 10.5px;
+    font-size: 11.5px;
     border-radius: 6px;
   }
 
   .alur-catatan {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   /* Saat "Dari" belum dipilih, chip jalur kosong diganti kalimat penjelas. */
@@ -2227,7 +2235,7 @@
 
   .alur[data-terisi="false"] .alur-hint {
     display: inline;
-    font-size: 10.5px;
+    font-size: 12px;
   }
 
   /* Form dua kolom: hanya "Ke" + "Jumlah" yang berdampingan. */
@@ -2248,7 +2256,7 @@
 
   .label {
     margin-bottom: 6px;
-    font-size: 11.5px;
+    font-size: 13px;
   }
 
   /* Target sentuh tetap ≥44px dan font input 16px (cegah auto-zoom iOS). */
@@ -2267,7 +2275,7 @@
   }
 
   .ro-isi {
-    font-size: 12.5px;
+    font-size: 13.5px;
   }
 
   /* Kolom sempit ("Ke"): label AUTO dilepas agar teks isian tidak terpotong. */
@@ -2282,7 +2290,7 @@
 
   /* Bantuan di kolom setengah lebih kecil agar tidak mendorong baris lain. */
   .fl > [data-kolom-ponsel="1"] .bantuan {
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.45;
     margin-top: 4px;
   }
@@ -2295,7 +2303,7 @@
 
   .segmen-item {
     min-height: 44px;
-    font-size: 12px;
+    font-size: 13px;
     padding: 6px 8px;
     border-radius: 8px;
   }
@@ -2321,7 +2329,7 @@
 
   .num-chip {
     min-height: 44px;
-    font-size: 11px;
+    font-size: 13px;
     border-radius: 8px;
   }
 
@@ -2342,7 +2350,7 @@
 
   .btn {
     height: 46px;
-    font-size: 13.5px;
+    font-size: 14px;
     border-radius: 10px;
   }
 
@@ -2533,13 +2541,13 @@
   }
 
   .tab-tag {
-    font-size: 6.5px;
+    font-size: 9px;
     padding: 2px 3px;
   }
 
   .tab-jumlah {
     min-width: 11px;
-    font-size: 7px;
+    font-size: 9px;
   }
 }
 
@@ -2564,11 +2572,11 @@
     align-items: center;
     justify-content: center;
     min-height: 48px;
-    padding: 6px 4px;
+    padding: 6px 1px;
   }
 
   .tab-kartu b {
-    font-size: 9px;
+    font-size: 10px;
     line-height: 1.25;
     text-align: center;
     overflow-wrap: normal;
