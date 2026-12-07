@@ -1,0 +1,53 @@
+:root {
+  color-scheme: light;
+  --ink: #111c2f;
+  --muted: #56657a;
+  --line: #d9e1e8;
+  --canvas: #f4f6f7;
+  --surface: #ffffff;
+  --brand: #15362f;
+  --brand-light: #d6e9d8;
+  --accent: #bedbc4;
+  --danger: #9f2532;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--ink); }
+::selection { color: var(--surface); background: var(--brand); }
+.shell { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(450px, 0.95fr); }
+.story { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; min-height: 100%; padding: clamp(32px, 5vw, 72px); color: #f4f8f2; background: var(--brand); }
+.brand { display: inline-flex; align-items: center; gap: 12px; font-weight: 750; font-size: 15px; letter-spacing: .01em; }
+.brand-mark { display: block; width: 104px; height: auto; }
+.story-content { position: relative; z-index: 1; width: min(100%, 510px); margin: 64px 0; }
+.story h2 { margin: 0; max-width: 11ch; font-size: clamp(38px, 4.5vw, 62px); line-height: 1.08; letter-spacing: -.035em; font-weight: 650; }
+.story-copy { max-width: 36ch; margin: 24px 0 0; color: #c9dcd1; font-size: 16px; line-height: 1.7; }
+.flow { display: flex; align-items: center; gap: 10px; margin-top: 56px; color: #d4e5d7; font-size: 12px; font-weight: 650; letter-spacing: .02em; }
+.flow span { white-space: nowrap; }
+.flow i { flex: 1; max-width: 48px; height: 1px; background: rgba(214,233,216,.4); }
+.story-footer { color: #c1d4c7; font-size: 12px; }
+.story::after { content: ""; position: absolute; width: 460px; height: 460px; right: -245px; bottom: -220px; border: 1px solid rgba(214,233,216,.16); border-radius: 50%; box-shadow: 0 0 0 68px rgba(214,233,216,.035), 0 0 0 136px rgba(214,233,216,.025); pointer-events: none; }
+.content { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 56px clamp(28px, 6vw, 88px); }
+.login { width: min(100%, 390px); }
+.mobile-brand { display: none; }
+.login h1 { margin: 0; font-size: clamp(29px, 2.7vw, 36px); line-height: 1.2; letter-spacing: -.035em; font-weight: 700; }
+.intro { margin: 12px 0 36px; color: var(--muted); font-size: 15px; line-height: 1.65; }
+label { display: block; margin-bottom: 10px; font-size: 14px; font-weight: 700; }
+input { display: block; width: 100%; height: 54px; padding: 0 16px; border: 1px solid #b8c5ce; border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; caret-color: var(--brand); }
+input::placeholder { color: #68798a; opacity: 1; }
+input:focus-visible { outline: 3px solid #a4c9ac; outline-offset: 2px; border-color: var(--brand); }
+button { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 54px; margin-top: 18px; padding: 12px 18px; border: 0; border-radius: 10px; background: var(--brand); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background-color .15s ease; }
+button:hover { background: #244b40; }
+button:focus-visible { outline: 3px solid #78aa84; outline-offset: 3px; }
+button svg { width: 18px; height: 18px; }
+.error { margin: 16px 0 0; padding: 12px 14px; border: 1px solid #e8c1c4; border-radius: 8px; color: var(--danger); background: #fff5f5; font-size: 14px; line-height: 1.5; }
+[hidden] { display: none !important; }
+.login-footer { margin-top: 36px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.6; }
+.login-footer a { color: var(--brand); font-weight: 700; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .shell { display: block; }
+  .story { min-height: auto; padding: 24px; }
+  .story-content, .story-footer, .story::after { display: none; }
+  .content { min-height: calc(100dvh - 86px); padding: 48px 24px; }
+  .login { max-width: 410px; }
+}
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }
