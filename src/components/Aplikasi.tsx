@@ -551,6 +551,8 @@ export default function Aplikasi() {
 
   /* ------------------------------------------------------------------- render */
 
+  const totalHariIni = TAB_ORDER.reduce((n, k) => n + (hariIni[k] ?? 0), 0);
+
   return (
     // data-sheet memasang pasangan warna --c / --cl milik tab aktif, sehingga
     // kartu form, tombol, dan tabel riwayat otomatis ikut berubah warna.
@@ -558,7 +560,7 @@ export default function Aplikasi() {
       <Header
         status={master.status}
         onMuatUlangMaster={() => void muatMaster()}
-        totalHariIni={TAB_ORDER.reduce((n, k) => n + (hariIni[k] ?? 0), 0)}
+        totalHariIni={totalHariIni}
       />
 
       <main className="wrap">
@@ -569,6 +571,23 @@ export default function Aplikasi() {
             onCobaLagi={() => void muatMaster()}
           />
         )}
+
+        <section className="intro" aria-labelledby="judul-halaman">
+          <div className="intro-teks">
+            <span className="intro-eyebrow">Lantai produksi KWaS</span>
+            <h1 id="judul-halaman">Input laporan produksi</h1>
+            <p>
+              Catat pergerakan barang antar tahap, vendor, dan penjualan dalam
+              satu formulir cepat.
+            </p>
+          </div>
+
+          <div className="intro-stat" aria-label={`${totalHariIni} laporan hari ini`}>
+            <span className="intro-stat-label">Hari ini</span>
+            <span className="intro-stat-angka mono">{totalHariIni}</span>
+            <span className="intro-stat-satuan">laporan</span>
+          </div>
+        </section>
 
         <TabBar aktif={sheetAktif} onPilih={setSheetAktif} hariIni={hariIni} />
 
@@ -641,9 +660,7 @@ export default function Aplikasi() {
           <div className="footer-kanan">
             <div className="footer-item">
               <span>Total hari ini:</span>
-              <strong>
-                {TAB_ORDER.reduce((n, k) => n + (hariIni[k] ?? 0), 0)} laporan
-              </strong>
+              <strong>{totalHariIni} laporan</strong>
             </div>
 
             <div className="footer-item footer-item-kbd" aria-hidden>
