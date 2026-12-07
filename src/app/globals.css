@@ -1748,8 +1748,9 @@
   }
 
   .riwayat-judul span {
+    font-size: var(--fs-kartu);
+    font-weight: var(--fw-kartu);
     color: var(--pk);
-    font-weight: 600;
   }
 
   .riwayat-alat {
